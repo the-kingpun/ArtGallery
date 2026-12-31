@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Desktop versions of all seven frames, which lean back on a stand.
+- The frameless picture has no canvas where a PNG is see-through. Other players see that too. Choose the image again for files that were already placed.
+- New setting for soft transparency, for images with half see-through parts.
+
 ## 0.3.0
 
 - Six new frames: slim, rustic, carved, gilded, baroque and oval rose.

@@ -10,6 +10,7 @@ namespace ArtGallery
         public static ConfigEntry<KeyCode> RatioKey { get; private set; }
         public static ConfigEntry<int> LargestImage { get; private set; }
         public static ConfigEntry<int> StoreLimit { get; private set; }
+        public static ConfigEntry<bool> SoftEdges { get; private set; }
 
         public static ConfigEntry<float> MatteMargin { get; private set; }
         public static ConfigEntry<string> MatteColor { get; private set; }
@@ -32,6 +33,9 @@ namespace ArtGallery
             LargestImage = config.Bind("Images", "Largest image size", 2048, new ConfigDescription(
                 "Images with a longer side than this, in pixels, are made smaller in memory. Lower it if the game runs out of memory.",
                 new AcceptableValueRange<int>(256, 4096)));
+            SoftEdges = config.Bind("Images", "Soft transparency", false, new ConfigDescription(
+                "For frameless pictures with see-through parts. Off: every pixel is either visible or not, and shadows fall " +
+                "on the picture. On: half see-through pixels stay so, but the picture is too bright in the shade."));
             StoreLimit = config.Bind("Images", "Space for shared images", 500, new ConfigDescription(
                 "How many MB of images from players a server keeps. After that it takes no new ones. On a server, the server's setting counts.",
                 new AcceptableValueRange<int>(10, 10000)));

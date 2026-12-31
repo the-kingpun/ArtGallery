@@ -10,15 +10,16 @@ Picture frames for Valheim that show your own images. **This is an early test ve
   - **Gilded**: golden scrolls and leaves
   - **Baroque**: black with golden ornaments
   - **Oval Rose**: black with golden roses around an oval opening
-- **Frameless Picture** in the sizes of the game's building pieces, from 1x1 to 4x4 m, to build your own frame around.
+- **Desktop frames**: each of the seven also comes small, leaning back on a stand, for tables and shelves. They have the same ratios, and the picture is 30 cm on its short side.
+- **Frameless Picture** in the sizes of the game's building pieces, from 1x1 to 4x4 m, to build your own frame around. See-through parts of a PNG are see-through in the game too, from both sides.
 
-All are in the Hammer under **Decor**, need a workbench nearby, and are 8 cm thick.
+All are in the Hammer under **Decor**, need a workbench nearby, and are 8 cm thick, apart from the desktop frames.
 
 ## Use
 
 - Before placing, press **N** to change the ratio and **Shift+N** to go back.
 - Press **Use** on a placed frame and enter where the image is: a file (`D:\Pictures\tree.png`), a network folder (`\\nas\pictures\tree.png`) or a web address (`https://...`). An empty text removes the image.
-- PNG and JPG work. Photos from phones are turned the right way up.
+- PNG and JPG work. In frames, and with a matte, see-through parts show an empty canvas. Photos from phones are turned the right way up.
 - Press **Shift+Use** to change how an image fits that has other proportions than the frame:
   - **Scale and crop** fills the frame and cuts off the rest evenly. This is the default, except for the slim frame.
   - **Stretch** pulls the image to the size of the frame.
@@ -37,6 +38,6 @@ Frames can be resized with [Infinity Hammer](https://thunderstore.io/c/valheim/p
 
 ## Settings
 
-`BepInEx/config/kingpun.artgallery.cfg` has the build menu categories, the ratio key, the size and default color of mattes, the largest image size and the space a server uses for shared images.
+`BepInEx/config/kingpun.artgallery.cfg` has the build menu categories, the ratio key, the size and default color of mattes, the largest image size, soft transparency and the space a server uses for shared images.
 
 License: GPL-3.0

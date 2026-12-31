@@ -104,10 +104,18 @@ def paint(seed, stops, spots, width=128, height=256):
     return Image.fromarray(np.clip(colour, 0, 255).astype("uint8"))
 
 
+def card(size=256):
+    """Brown cardboard, a little rough."""
+    rng = np.random.default_rng(8)
+    fibre = waves(rng, size, size, [(20, 60, 0.12), (70, 90, 0.12)]) + rng.normal(0, 0.35, (size, size))
+    return Image.fromarray(np.clip(np.array([150, 106, 66.0]) * (1 + 0.07 * fibre[..., None]), 0, 255).astype("uint8"))
+
+
 honey = np.asarray(pine()).astype(float) * np.array([0.88, 0.74, 0.55])
 Image.fromarray(honey.astype("uint8")).save(os.path.join(out, "honey.png"))
 weathered().save(os.path.join(out, "weathered.png"))
 dark().save(os.path.join(out, "dark.png"))
+card().save(os.path.join(out, "card.png"))
 paint(1, [(0, (66, 34, 10)), (.25, (122, 72, 22)), (.5, (190, 132, 50)), (.8, (232, 184, 92)), (1, (255, 226, 150))], .07).save(os.path.join(out, "gold.png"))
 paint(2, [(0, (44, 24, 14)), (.25, (84, 46, 24)), (.5, (140, 86, 36)), (.8, (190, 130, 52)), (1, (222, 168, 82))], .09).save(os.path.join(out, "bronze.png"))
 paint(3, [(0, (10, 11, 16)), (.3, (30, 34, 46)), (.42, (52, 46, 40)), (.65, (134, 100, 50)), (1, (214, 172, 100))], .08).save(os.path.join(out, "navy.png"))

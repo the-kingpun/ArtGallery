@@ -62,6 +62,7 @@ namespace ArtGallery
             AddModel(looks, PictureFrame.PictureName, Canvas);
             AddModel(looks, PictureFrame.MatteName, Canvas);
             AddModel(looks, PictureFrame.BevelName, Canvas);
+            if (style.Desktop) AddModel(looks, PictureFrame.StandName, Finishes[Finish.Card]);
             prefab.AddComponent<BoxCollider>();
             // Not for frames: the snap points of walls are inside the wall, and would pull the frame in.
             foreach (var point in style.Mouldings == null ? SnapPoints : new (string Name, int X, int Y)[0])
@@ -131,13 +132,26 @@ namespace ArtGallery
             Child(piece, PictureFrame.PictureName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Picture(style, shape);
             Child(piece, PictureFrame.MatteName).GetComponent<MeshFilter>().sharedMesh = null;
             Child(piece, PictureFrame.BevelName).GetComponent<MeshFilter>().sharedMesh = null;
+            if (style.Desktop) Child(piece, PictureFrame.StandName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Stand(style, shape);
         }
 
         /// <summary>What the game needs to know about the size: where the piece can be touched, and where it snaps.</summary>
         public static void SetSize(GameObject piece, FrameStyle style, Shape shape)
         {
-            var size = new Vector3(shape.Width + style.Border * 2f, shape.Height + style.Border * 2f, FrameStyle.Depth);
             var box = piece.GetComponent<BoxCollider>();
+            if (style.Desktop)
+            {
+                // Not the scale of the piece itself, because that is for Infinity Hammer.
+                Transform looks = piece.transform.Find("New");
+                FrameMesh.Desktop(style, shape, out Vector3 position, out Vector3 space);
+                looks.localPosition = position;
+                looks.localRotation = Quaternion.Euler(FrameStyle.Lean, 0f, 0f);
+                looks.localScale = Vector3.one * FrameStyle.DesktopScale;
+                box.center = new Vector3(0f, space.y / 2f, 0f);
+                box.size = space;
+                return;
+            }
+            var size = new Vector3(shape.Width + style.Border * 2f, shape.Height + style.Border * 2f, FrameStyle.Depth);
             box.center = new Vector3(0f, 0f, style.Behind - FrameStyle.Depth / 2f);
             box.size = size;
             foreach (var point in SnapPoints)
@@ -245,6 +259,20 @@ namespace ArtGallery
                 { "artgallery_baroque_desc", "Black with golden ornaments, for an image of your choice." + ratio },
                 { "artgallery_oval", "Oval Rose Frame" },
                 { "artgallery_oval_desc", "Golden roses around an oval opening, for an image of your choice." + ratio },
+                { "artgallery_pine_desk", "Pine Desktop Frame" },
+                { "artgallery_pine_desk_desc", "The plain wooden frame, small and on a stand." + ratio },
+                { "artgallery_slim_desk", "Slim Desktop Frame" },
+                { "artgallery_slim_desk_desc", "The narrow dark frame, small and on a stand." + ratio },
+                { "artgallery_rustic_desk", "Rustic Desktop Frame" },
+                { "artgallery_rustic_desk_desc", "The frame of weathered boards, small and on a stand." + ratio },
+                { "artgallery_carved_desk", "Carved Desktop Frame" },
+                { "artgallery_carved_desk_desc", "The frame with carved leaves, small and on a stand." + ratio },
+                { "artgallery_gilded_desk", "Gilded Desktop Frame" },
+                { "artgallery_gilded_desk_desc", "The frame with golden scrolls, small and on a stand." + ratio },
+                { "artgallery_baroque_desk", "Baroque Desktop Frame" },
+                { "artgallery_baroque_desk_desc", "The black frame with golden ornaments, small and on a stand." + ratio },
+                { "artgallery_oval_desk", "Oval Rose Desktop Frame" },
+                { "artgallery_oval_desk_desc", "The oval frame with golden roses, small and on a stand." + ratio },
                 { "artgallery_panel", "Frameless Picture" },
                 { "artgallery_panel_desc", "Shows an image of your choice. Build your own frame around it. Press " + key + " to change the size before you place it." },
                 { "artgallery_vertical", "vertical" },

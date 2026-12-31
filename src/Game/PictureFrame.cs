@@ -6,7 +6,7 @@ namespace ArtGallery
     /// <summary>A frame or panel that shows an image.</summary>
     public class PictureFrame : MonoBehaviour, Hoverable, Interactable, TextReceiver, IPlaced
     {
-        public const string BodyName = "Body", PictureName = "Picture", MatteName = "Matte", BevelName = "Bevel";
+        public const string BodyName = "Body", PictureName = "Picture", MatteName = "Matte", BevelName = "Bevel", StandName = "Stand";
         private const int MaxPathLength = 1000;
 
         private static readonly int ShapeKey = "ArtGallery_shape".GetStableHashCode();
@@ -29,6 +29,8 @@ namespace ArtGallery
         private ZNetView _view;
         private MeshRenderer _picture;
         private Material _material;
+        /// <summary>For images with see-through parts.</summary>
+        private Material _clear;
         private SharedImage _image;
         private string _shown = "", _look = "";
         /// <summary>Models that only this frame uses.</summary>
@@ -46,7 +48,7 @@ namespace ArtGallery
         private string MatteColor => OwnColor.Length > 0 ? OwnColor : DefaultColor;
         private static string DefaultColor => HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
         /// <summary>Everything besides the image that changes how it is drawn.</summary>
-        private string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + transform.localScale.ToString("F3");
+        private string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + Settings.SoftEdges.Value + "/" + transform.localScale.ToString("F3");
 
         private void Awake()
         {
@@ -121,7 +123,6 @@ namespace ArtGallery
                 _picture.sharedMaterial = Pieces.Canvas;
                 return;
             }
-            if (_material == null) _material = new Material(Pieces.Canvas);
             // Infinity Hammer can stretch a frame in one direction.
             Vector3 scale = transform.localScale;
             scale = new Vector3(Mathf.Max(Mathf.Abs(scale.x), 0.01f), Mathf.Max(Mathf.Abs(scale.y), 0.01f), 1f);
@@ -130,10 +131,24 @@ namespace ArtGallery
             FitMode fit = Fit;
             if (fit == FitMode.Crop) part = ImageFit.Crop(texture.width, texture.height, width, height);
             else if (fit == FitMode.Matte) DrawMatte(shape, texture, scale, width, height);
-            _material.mainTexture = texture;
-            _material.mainTextureOffset = new Vector2(part.X, part.Y);
-            _material.mainTextureScale = new Vector2(part.Width, part.Height);
-            _picture.sharedMaterial = _material;
+            // Without a frame, nothing is behind the see-through parts of an image. With a matte there is one.
+            if (_clear != null) Destroy(_clear);
+            _clear = Style.Mouldings == null && fit != FitMode.Matte && _image.Clear != null ? ClearMaterial.Make(_image.Clear) : null;
+            Material material = _clear;
+            if (material != null)
+            {
+                Pieces.Child(gameObject, BodyName).GetComponent<MeshFilter>().sharedMesh = null;
+                _picture.GetComponent<MeshFilter>().sharedMesh = FrameMesh.ClearPicture(Style, shape);
+            }
+            else
+            {
+                if (_material == null) _material = new Material(Pieces.Canvas);
+                material = _material;
+                material.mainTexture = texture;
+            }
+            material.mainTextureOffset = new Vector2(part.X, part.Y);
+            material.mainTextureScale = new Vector2(part.Width, part.Height);
+            _picture.sharedMaterial = material;
         }
 
         private void DrawMatte(Shape shape, Texture2D texture, Vector3 scale, float width, float height)
@@ -166,6 +181,7 @@ namespace ArtGallery
             ImageLoader.Release(_image);
             _image = null;
             if (_material != null) Destroy(_material);
+            if (_clear != null) Destroy(_clear);
         }
 
         public float GetHoverOffset() => 0f;
