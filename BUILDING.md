@@ -7,6 +7,6 @@
 
 `python3 tools/make_assets.py assets thunderstore` draws the wood texture and the icons.
 
-`dotnet run --project tests -- <128x128 png> <300x200 jpg> <300x200 progressive jpg>` runs the tests of the parts that work without the game.
+`dotnet run --project tests -- <128x128 png> <300x200 jpg> <300x200 progressive jpg> <folder with turned photos, see the test>` runs the tests of the parts that work without the game.
 
 A new frame is a new entry in `src/Game/FrameStyle.cs`, with two texts in `src/Game/Pieces.cs` and an icon named `piece_<id>.png`.

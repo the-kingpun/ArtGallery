@@ -11,6 +11,9 @@ namespace ArtGallery
         public static ConfigEntry<int> LargestImage { get; private set; }
         public static ConfigEntry<int> StoreLimit { get; private set; }
 
+        public static ConfigEntry<float> MatteMargin { get; private set; }
+        public static ConfigEntry<string> MatteColor { get; private set; }
+
         public static event Action Changed;
 
         public static void Bind(ConfigFile config)
@@ -20,6 +23,12 @@ namespace ArtGallery
                 "Decor, Furniture. A name that is not in the menu yet becomes a new category. Empty for Decor."));
             RatioKey = config.Bind("General", "Ratio key", KeyCode.N,
                 "Changes the ratio of a picture frame before it is placed. Together with Shift it goes back.");
+            MatteMargin = config.Bind("Matte", "Matte size", 5f, new ConfigDescription(
+                "How much smaller than the frame an image with a matte is, in percent. On a server, the server's setting counts.",
+                new AcceptableValueRange<float>(0f, 50f), new ConfigurationManagerAttributes { IsAdminOnly = true }));
+            MatteColor = config.Bind("Matte", "Default matte color", "F4EFE4", new ConfigDescription(
+                "Hex color of a matte until a player chooses another one. On a server, the server's setting counts.",
+                null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             LargestImage = config.Bind("Images", "Largest image size", 2048, new ConfigDescription(
                 "Images with a longer side than this, in pixels, are made smaller in memory. Lower it if the game runs out of memory.",
                 new AcceptableValueRange<int>(256, 4096)));

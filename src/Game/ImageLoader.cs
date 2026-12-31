@@ -207,8 +207,10 @@ namespace ArtGallery
             RenderTexture.ReleaseTemporary(target);
             Object.Destroy(source);
 
-            Color32[] pixels = texture.GetPixels32();
-            bool changed = false;
+            int orientation = Orientation.Read(data);
+            Color32[] pixels = Orientation.Apply(orientation, texture.GetPixels32(), width, height);
+            bool changed = orientation > 1;
+            if (Orientation.SwapsSides(orientation)) texture.Reinitialize(height, width, TextureFormat.RGBA32, true);
             for (int i = 0; i < pixels.Length; i++)
             {
                 byte alpha = pixels[i].a;

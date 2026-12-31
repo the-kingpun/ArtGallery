@@ -6,8 +6,22 @@ namespace ArtGallery.Core
         public float X, Y, Width, Height;
     }
 
+    /// <summary>What to do with an image that has other proportions than its frame. Frames save the number.</summary>
+    public enum FitMode { Crop, Stretch, Matte }
+
     public static class ImageFit
     {
+        public const int Modes = 3;
+
+        /// <summary>The largest size with the image's proportions that fits in the frame, made smaller by some percent.</summary>
+        public static void Matte(float imageWidth, float imageHeight, float frameWidth, float frameHeight, float smaller,
+            out float width, out float height)
+        {
+            float scale = System.Math.Min(frameWidth / imageWidth, frameHeight / imageHeight) * (1f - smaller / 100f);
+            width = imageWidth * scale;
+            height = imageHeight * scale;
+        }
+
         /// <summary>Fills the frame and keeps the proportions. What does not fit is cut off evenly on both sides.</summary>
         public static ImagePart Crop(float imageWidth, float imageHeight, float frameWidth, float frameHeight)
         {

@@ -64,6 +64,25 @@ string hash = ImageData.Hash(jpg);
 Check(ImageData.IsHash(hash), "hash");
 Check(!ImageData.IsHash("../../../etc/passwd") && !ImageData.IsHash(null) && !ImageData.IsHash(hash.ToUpper()) && !ImageData.IsHash(hash + "/"), "no hash");
 
+// Matte
+ImageFit.Matte(2000, 1000, 1, 1, 5, out float mw, out float mh);
+Check(Near(mw, 0.95f) && Near(mh, 0.475f), "wide image with matte");
+ImageFit.Matte(1000, 2000, 2, 1, 0, out mw, out mh);
+Check(Near(mw, 0.5f) && Near(mh, 1f), "tall image without margin");
+Check(HexColor.Parse("#f4efe4") == "F4EFE4" && HexColor.Parse("0af") == "00AAFF", "colors");
+Check(HexColor.Parse("red") == null && HexColor.Parse("12345") == null && HexColor.Parse(null) == null && HexColor.Parse("") == null, "no colors");
+Check(HexColor.Edge("FFFFFF") == "CCCCCC" && HexColor.Edge("000000") == "595959", "edge color");
+
+// Photos that have to be turned: args[3] holds 1.jpg to 8.jpg and, for each, the pixels as another program turns them
+for (int o = 1; o <= 8; o++)
+{
+    byte[] photo = File.ReadAllBytes(Path.Combine(args[3], o + ".jpg"));
+    Check(Orientation.Read(photo) == o, "orientation " + o);
+    byte[] before = File.ReadAllBytes(Path.Combine(args[3], "stored.raw")), after = File.ReadAllBytes(Path.Combine(args[3], o + ".raw"));
+    Check(Orientation.Apply(o, before, 5, 3).SequenceEqual(after), "turned " + o);
+    for (int i = 0; i < photo.Length; i++) Orientation.Read(photo.Take(i).ToArray());
+}
+
 // Categories
 Check(CategoryList.Parse("").Single() == "Decor", "Decor by default");
 Check(CategoryList.Parse("Furniture, Gallery,, gallery ").SequenceEqual(new[] { "Furniture", "Gallery" }), "category list");

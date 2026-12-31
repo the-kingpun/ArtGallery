@@ -59,6 +59,8 @@ namespace ArtGallery
             looks.SetParent(prefab.transform, false);
             AddModel(looks, PictureFrame.BodyName, Wood);
             AddModel(looks, PictureFrame.PictureName, Canvas);
+            AddModel(looks, PictureFrame.MatteName, Canvas);
+            AddModel(looks, PictureFrame.BevelName, Canvas);
             prefab.AddComponent<BoxCollider>();
             // Not for frames: the snap points of walls are inside the wall, and would pull the frame in.
             foreach (var point in style.Profile == null ? SnapPoints : new (string Name, int X, int Y)[0])
@@ -111,10 +113,23 @@ namespace ArtGallery
 
         public static GameObject Child(GameObject piece, string name) => piece.transform.Find("New/" + name).gameObject;
 
+        private static readonly Dictionary<string, Material> Colors = new Dictionary<string, Material>();
+
+        /// <summary>A plain material. The colors are shared by all frames.</summary>
+        /// <param name="hex">Six hex digits.</param>
+        public static Material Plain(string hex)
+        {
+            if (Colors.TryGetValue(hex, out Material material) && material) return material;
+            HexColor.Split(hex, out byte r, out byte g, out byte b);
+            return Colors[hex] = new Material(Canvas) { mainTexture = Solid(new Color32(r, g, b, 255)) };
+        }
+
         public static void SetModel(GameObject piece, FrameStyle style, Shape shape)
         {
             Child(piece, PictureFrame.BodyName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Body(style, shape);
             Child(piece, PictureFrame.PictureName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Picture(style, shape);
+            Child(piece, PictureFrame.MatteName).GetComponent<MeshFilter>().sharedMesh = null;
+            Child(piece, PictureFrame.BevelName).GetComponent<MeshFilter>().sharedMesh = null;
         }
 
         /// <summary>What the game needs to know about the size: where the piece can be touched, and where it snaps.</summary>
@@ -220,6 +235,13 @@ namespace ArtGallery
                 { "artgallery_change_ratio", "Next size" },
                 { "artgallery_choose", "Choose image" },
                 { "artgallery_topic", "Path or web address of a PNG or JPG image" },
+                { "artgallery_fit", "Fit" },
+                { "artgallery_fit_crop", "Scale and crop" },
+                { "artgallery_fit_stretch", "Stretch" },
+                { "artgallery_fit_matte", "Matte" },
+                { "artgallery_color", "Matte color" },
+                { "artgallery_color_topic", "Matte color as a hex code, such as F4EFE4. Empty for the default." },
+                { "artgallery_bad_color", "This is not a hex color. Use six digits, such as F4EFE4" },
                 { "artgallery_loading", "Loading..." },
                 { "artgallery_bad_path", "Enter a full path, a network path or a web address" },
                 { "artgallery_no_file", "The file does not exist" },

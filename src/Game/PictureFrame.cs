@@ -6,7 +6,7 @@ namespace ArtGallery
     /// <summary>A frame or panel that shows an image.</summary>
     public class PictureFrame : MonoBehaviour, Hoverable, Interactable, TextReceiver, IPlaced
     {
-        public const string BodyName = "Body", PictureName = "Picture";
+        public const string BodyName = "Body", PictureName = "Picture", MatteName = "Matte", BevelName = "Bevel";
         private const int MaxPathLength = 1000;
 
         private static readonly int ShapeKey = "ArtGallery_shape".GetStableHashCode();
@@ -14,6 +14,9 @@ namespace ArtGallery
         private static readonly int SourceKey = "ArtGallery_source".GetStableHashCode();
         /// <summary>For files: the shared copy.</summary>
         private static readonly int HashKey = "ArtGallery_hash".GetStableHashCode();
+
+        private static readonly int FitKey = "ArtGallery_fit".GetStableHashCode();
+        private static readonly int ColorKey = "ArtGallery_matte".GetStableHashCode();
 
         /// <summary>Set on the prefab.</summary>
         public string StyleId;
@@ -27,13 +30,22 @@ namespace ArtGallery
         private MeshRenderer _picture;
         private Material _material;
         private SharedImage _image;
-        private string _shown = "";
+        private string _shown = "", _look = "";
+        /// <summary>Models that only this frame uses.</summary>
+        private readonly System.Collections.Generic.List<Mesh> _meshes = new System.Collections.Generic.List<Mesh>();
         private bool _drawn, _preparing;
 
         internal FrameStyle Style => FrameStyle.Find(StyleId);
         private bool Placed => _view != null && _view.IsValid();
         private string Source => Placed ? _view.GetZDO().GetString(SourceKey) : "";
         private string Hash => Placed ? _view.GetZDO().GetString(HashKey) : "";
+
+        private FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey), 0, ImageFit.Modes) : FitMode.Crop;
+        /// <summary>The color this frame was given, or an empty text.</summary>
+        private string OwnColor => Placed ? HexColor.Parse(_view.GetZDO().GetString(ColorKey)) ?? "" : "";
+        private string MatteColor => OwnColor.Length > 0 ? OwnColor : HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
+        /// <summary>Everything besides the image that changes how it is drawn.</summary>
+        private string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + transform.localScale.ToString("F3");
 
         private void Awake()
         {
@@ -87,12 +99,17 @@ namespace ArtGallery
                 _shown = wanted;
                 _drawn = false;
             }
+            if (_look != Look) _drawn = false;
             if (!_drawn && (_image == null || !_image.Loading)) Draw();
         }
 
         private void Draw()
         {
             _drawn = true;
+            _look = Look;
+            Shape shape = Style.Shapes[Mathf.Clamp(ShapeIndex, 0, Style.Shapes.Count - 1)];
+            Pieces.SetModel(gameObject, Style, shape);
+            DestroyMeshes();
             Texture2D texture = _image != null ? _image.Texture : null;
             if (texture == null)
             {
@@ -100,18 +117,47 @@ namespace ArtGallery
                 return;
             }
             if (_material == null) _material = new Material(Pieces.Canvas);
-            Shape shape = Style.Shapes[Mathf.Clamp(ShapeIndex, 0, Style.Shapes.Count - 1)];
             // Infinity Hammer can stretch a frame in one direction.
             Vector3 scale = transform.localScale;
-            ImagePart part = ImageFit.Crop(texture.width, texture.height, shape.Width * Mathf.Abs(scale.x), shape.Height * Mathf.Abs(scale.y));
+            scale = new Vector3(Mathf.Max(Mathf.Abs(scale.x), 0.01f), Mathf.Max(Mathf.Abs(scale.y), 0.01f), 1f);
+            float width = shape.Width * scale.x, height = shape.Height * scale.y;
+            var part = new ImagePart { Width = 1f, Height = 1f };
+            FitMode fit = Fit;
+            if (fit == FitMode.Crop) part = ImageFit.Crop(texture.width, texture.height, width, height);
+            else if (fit == FitMode.Matte) DrawMatte(shape, texture, scale, width, height);
             _material.mainTexture = texture;
             _material.mainTextureOffset = new Vector2(part.X, part.Y);
             _material.mainTextureScale = new Vector2(part.Width, part.Height);
             _picture.sharedMaterial = _material;
         }
 
+        private void DrawMatte(Shape shape, Texture2D texture, Vector3 scale, float width, float height)
+        {
+            ImageFit.Matte(texture.width, texture.height, width, height, Settings.MatteMargin.Value, out float wide, out float tall);
+            FrameMesh.MakeMatte(Style, shape, scale, new Vector2(wide / scale.x, tall / scale.y), out Mesh picture, out Mesh matte, out Mesh bevel);
+            string color = MatteColor;
+            Use(PictureName, picture, null);
+            Use(MatteName, matte, Pieces.Plain(color));
+            Use(BevelName, bevel, Pieces.Plain(HexColor.Edge(color)));
+        }
+
+        private void Use(string part, Mesh mesh, Material material)
+        {
+            _meshes.Add(mesh);
+            GameObject child = Pieces.Child(gameObject, part);
+            child.GetComponent<MeshFilter>().sharedMesh = mesh;
+            if (material != null) child.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        private void DestroyMeshes()
+        {
+            foreach (Mesh mesh in _meshes) Destroy(mesh);
+            _meshes.Clear();
+        }
+
         private void OnDestroy()
         {
+            DestroyMeshes();
             ImageLoader.Release(_image);
             _image = null;
             if (_material != null) Destroy(_material);
@@ -132,15 +178,60 @@ namespace ArtGallery
             if (_preparing || _image != null && _image.Loading) text += "\n$artgallery_loading";
             else if (_image != null && _image.Problem != null) text += "\n<color=orange>" + _image.Problem + "</color>";
             if (PrivateArea.CheckAccess(transform.position, 0f, false))
-                text += "\n[<color=yellow><b>$KEY_Use</b></color>] $artgallery_choose";
+            {
+                text += "\n[<color=yellow><b>$KEY_Use</b></color>] $artgallery_choose" +
+                        "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $artgallery_fit: " + Name(Fit);
+                if (Fit == FitMode.Matte)
+                    text += "\n[<color=yellow><b>Alt + $KEY_Use</b></color>] $artgallery_color: #" + MatteColor;
+            }
             return Localization.instance.Localize(text);
         }
 
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
-            if (hold || alt || !Placed || _preparing || !PrivateArea.CheckAccess(transform.position)) return false;
+            if (hold || !Placed || _preparing || !PrivateArea.CheckAccess(transform.position)) return false;
+            if (alt)
+            {
+                FitMode next = (FitMode)Shape.Next((int)Fit, 1, ImageFit.Modes);
+                _view.ClaimOwnership();
+                _view.GetZDO().Set(FitKey, (int)next);
+                Refresh();
+                Tell("$artgallery_fit: " + Name(next));
+                return true;
+            }
+            if (Fit == FitMode.Matte && (ZInput.GetKey(KeyCode.LeftAlt) || ZInput.GetKey(KeyCode.RightAlt)))
+            {
+                TextInput.instance.RequestText(new ColorInput(this), "$artgallery_color_topic", 7);
+                return true;
+            }
             TextInput.instance.RequestText(this, "$artgallery_topic", MaxPathLength);
             return true;
+        }
+
+        private static string Name(FitMode fit) => "$artgallery_fit_" + fit.ToString().ToLowerInvariant();
+
+        /// <summary>The text window for the color. The frame itself is the one for the image.</summary>
+        private sealed class ColorInput : TextReceiver
+        {
+            private readonly PictureFrame _frame;
+
+            public ColorInput(PictureFrame frame) => _frame = frame;
+
+            public string GetText() => _frame != null ? _frame.MatteColor : "";
+
+            public void SetText(string text)
+            {
+                if (_frame == null || !_frame.Placed) return;
+                string color = string.IsNullOrWhiteSpace(text) ? "" : HexColor.Parse(text);
+                if (color == null)
+                {
+                    Tell("$artgallery_bad_color");
+                    return;
+                }
+                _frame._view.ClaimOwnership();
+                _frame._view.GetZDO().Set(ColorKey, color);
+                _frame.Refresh();
+            }
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;

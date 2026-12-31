@@ -14,7 +14,7 @@ namespace ArtGallery
     {
         public const string Guid = "kingpun.artgallery";
         public const string Name = "Art Gallery";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }

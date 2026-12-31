@@ -11,7 +11,12 @@ Both are in the Hammer under **Decor**, need a workbench nearby, and are 8 cm th
 
 - Before placing, press **N** to change the ratio and **Shift+N** to go back.
 - Press **Use** on a placed frame and enter where the image is: a file (`D:\Pictures\tree.png`), a network folder (`\\nas\pictures\tree.png`) or a web address (`https://...`). An empty text removes the image.
-- PNG and JPG work. The image fills the frame, and what does not fit is cut off evenly.
+- PNG and JPG work. Photos from phones are turned the right way up.
+- Press **Shift+Use** to change how an image fits that has other proportions than the frame:
+  - **Scale and crop** fills the frame and cuts off the rest evenly. This is the default.
+  - **Stretch** pulls the image to the size of the frame.
+  - **Matte** shows the whole image, a little smaller than the frame, with a colored matte with slanted edges around it.
+- With a matte, press **Alt+Use** to enter its color as a hex code, such as `F4EFE4`.
 
 ## Multiplayer
 
@@ -25,6 +30,6 @@ Frames can be resized with [Infinity Hammer](https://thunderstore.io/c/valheim/p
 
 ## Settings
 
-`BepInEx/config/kingpun.artgallery.cfg` has the build menu categories, the ratio key, the largest image size and the space a server uses for shared images.
+`BepInEx/config/kingpun.artgallery.cfg` has the build menu categories, the ratio key, the size and default color of mattes, the largest image size and the space a server uses for shared images.
 
 License: GPL-3.0

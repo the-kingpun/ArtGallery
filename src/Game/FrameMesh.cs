@@ -16,11 +16,40 @@ namespace ArtGallery
 
         /// <summary>The picture. Its texture coordinates go from 0 to 1.</summary>
         public static Mesh Picture(FrameStyle style, Shape shape) => Get(style.Id + "/picture/" + shape.Label, m =>
-        {
+            m.Rect(shape.Width, shape.Height, PictureZ(style), Vector3.back, true));
+
+        /// <summary>How far a matte stands out from the picture, and how wide its slanted edge is, in metres.</summary>
+        private const float MatteHeight = 0.005f, BevelWidth = 0.007f;
+
+        private static float PictureZ(FrameStyle style) =>
             // A panel's picture is just above its front, so the two do not flicker.
-            float z = style.Behind - style.PictureHeight - (style.Profile == null ? 0.002f : 0f);
-            m.Rect(shape.Width, shape.Height, z, Vector3.back, true);
-        });
+            style.Behind - style.PictureHeight - (style.Profile == null ? 0.002f : 0f);
+
+        /// <summary>
+        /// A picture with a matte around it. These are made for one piece, which has to destroy them.
+        /// </summary>
+        /// <param name="scale">The scale of the piece. The slanted edge stays equally wide on all sides.</param>
+        /// <param name="picture">Size of the picture, in the units of the piece.</param>
+        public static void MakeMatte(FrameStyle style, Shape shape, Vector3 scale, Vector2 picture,
+            out Mesh pictureMesh, out Mesh matteMesh, out Mesh bevelMesh)
+        {
+            float z = PictureZ(style), front = z - MatteHeight;
+            var opening = new Vector2(shape.Width / 2f, shape.Height / 2f);
+            var inner = new Vector2(Mathf.Min(picture.x / 2f, opening.x), Mathf.Min(picture.y / 2f, opening.y));
+            var hole = new Vector2(Mathf.Min(inner.x + BevelWidth / scale.x, opening.x), Mathf.Min(inner.y + BevelWidth / scale.y, opening.y));
+
+            var part = new Builder();
+            part.Rect(inner.x * 2f, inner.y * 2f, z, Vector3.back, true);
+            pictureMesh = part.ToMesh("ArtGallery/matte picture");
+            part = new Builder();
+            part.Ring(hole, front, opening, front, 0f, -1f);
+            // The outside, for panels. In a frame it is hidden.
+            part.Ring(opening, front, opening, style.Behind - FrameStyle.Depth, 1f, 0f);
+            matteMesh = part.ToMesh("ArtGallery/matte");
+            part = new Builder();
+            part.Ring(inner, z, hole, front, -0.58f, -0.81f);
+            bevelMesh = part.ToMesh("ArtGallery/bevel");
+        }
 
         private static void MakeBody(Builder m, FrameStyle style, Shape shape)
         {
@@ -84,6 +113,28 @@ namespace ArtGallery
                 Vector2 uv = stretch ? Vector2.one : new Vector2(width, height);
                 Quad(normal, new[] { new Vector3(-x, -y, z), new Vector3(x, -y, z), new Vector3(x, y, z), new Vector3(-x, y, z) },
                     new[] { Vector2.zero, new Vector2(uv.x, 0f), uv, new Vector2(0f, uv.y) });
+            }
+
+            /// <summary>
+            /// Four faces between two rectangles around the origin, given by half their size. The normal is given as its
+            /// part away from the middle and its Z part.
+            /// </summary>
+            public void Ring(Vector2 a, float za, Vector2 b, float zb, float away, float z)
+            {
+                for (int side = 0; side < 4; side++)
+                {
+                    bool upright = side % 2 == 0;
+                    // The sides have no width where the picture touches the frame.
+                    if (za == zb && (upright ? b.x - a.x : b.y - a.y) < 0.0001f) continue;
+                    float sign = side < 2 ? 1f : -1f;
+                    Vector3 At(Vector2 half, float depth, float end) =>
+                        upright ? new Vector3(sign * half.x, end * half.y, depth) : new Vector3(end * half.x, sign * half.y, depth);
+                    Vector3 normal = upright ? new Vector3(sign * away, 0f, z) : new Vector3(0f, sign * away, z);
+                    var points = new[] { At(a, za, -1f), At(b, zb, -1f), At(b, zb, 1f), At(a, za, 1f) };
+                    var uv = new Vector2[4];
+                    for (int i = 0; i < 4; i++) uv[i] = new Vector2(points[i].x, points[i].y);
+                    Quad(normal, points, uv);
+                }
             }
 
             public void Quad(Vector3 normal, Vector3[] points, Vector2[] uv)
