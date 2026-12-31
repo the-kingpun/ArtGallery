@@ -1,6 +1,8 @@
 # Art Gallery
 
-Picture frames, banners and theatre signs for Valheim that show your own images. **This is an early test version.**
+Picture frames, banners and theatre signs for Valheim that show your own images.
+
+![The seven picture frames](https://raw.githubusercontent.com/the-kingpun/ArtGallery/main/docs/images/frames.jpg)
 
 - Seven frames, each in 2:3, 4:5, 3:4, 5:7, 1:1, 16:9 and 21:9, upright and sideways:
   - **Pine**: plain pale wood
@@ -20,6 +22,18 @@ Picture frames, banners and theatre signs for Valheim that show your own images.
   - **Horned Custom Banner**: two tails under golden horns
 
 All are in the Hammer under **Decor** and need a workbench nearby. Frames are 8 cm thick, apart from the desktop frames.
+
+| Desktop frames | Banners |
+| :---: | :---: |
+| ![Small frames on stands](https://raw.githubusercontent.com/the-kingpun/ArtGallery/main/docs/images/desktop-frames.jpg) | ![The four banners](https://raw.githubusercontent.com/the-kingpun/ArtGallery/main/docs/images/banners.jpg) |
+
+![The theatre marquee with its running lights](https://raw.githubusercontent.com/the-kingpun/ArtGallery/main/docs/images/marquee.gif)
+
+The pictures are renders of the models, not screenshots.
+
+## Install
+
+A mod manager installs everything that is needed. By hand: this mod needs BepInEx and [Jotunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/). Put `ArtGallery.dll` in `BepInEx/plugins`. In multiplayer, install it on the server and on every player's game.
 
 ## Use
 
@@ -77,4 +91,6 @@ Frames, signs and banners can be resized with [Infinity Hammer](https://thunders
 
 `BepInEx/config/kingpun.artgallery.cfg` has the build menu categories, the ratio key, the size and default color of mattes, the largest image size, soft transparency and the space a server uses for shared images.
 
-License: GPL-3.0
+## License
+
+By KingpunMods. GPL-3.0, with the source code [on GitHub](https://github.com/the-kingpun/ArtGallery).

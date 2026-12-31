@@ -14,3 +14,25 @@ A new frame is a new entry in `src/Game/FrameStyle.cs`, with two texts in `src/G
 `dotnet run --project tools/preview -- <folder>` checks the models of all frames without the game. `python3 tools/preview/render.py` then renders them with Blender's `bpy` package, for previews and icons. It needs a picture named `art.png` in the same folder. For the theatre sign, the variable `MARQUEE` sets the lights, see its first lines. `render_banners.py` does the same for banners, see its first lines.
 
 A new banner is a new entry in `src/Game/BannerStyle.cs`, with two texts in `src/Game/Banners.cs`, its cloth in `tools/make_banners.py` and an icon named `piece_banner_<id>.png`.
+
+## Package for Thunderstore
+
+The zip holds `manifest.json`, `icon.png` and `CHANGELOG.md` from the `thunderstore` folder, `README.md`, `LICENSE`, the built `ArtGallery.dll` in `plugins`, and the templates in `plugins/templates`. The version number is in the manifest, `src/ArtGallery.csproj` and `src/Game/Plugin.cs`.
+
+## Publish on Thunderstore
+
+Publishing a GitHub release sends its zip to Thunderstore (`.github/workflows/publish.yml`). The zip is built beforehand, because GitHub does not have the game's files.
+
+Set up once:
+
+1. On the [service accounts page of the team](https://thunderstore.io/teams/KingpunMods/service-accounts), press **Add Service Account**, give it a nickname such as `github`, and copy the token. It is shown only once.
+2. Add it as a [repository secret](https://github.com/the-kingpun/ArtGallery/settings/secrets/actions/new) with the name `THUNDERSTORE_TOKEN`.
+3. Press **Run workflow** on [the workflow's page](https://github.com/the-kingpun/ArtGallery/actions/workflows/publish.yml). This only checks the token.
+
+For every version:
+
+1. Raise the version number, add it to `thunderstore/CHANGELOG.md`, build the zip and push.
+2. [Draft a release](https://github.com/the-kingpun/ArtGallery/releases/new) with the version as its tag, such as `1.0.1` or `v1.0.1`, and attach the zip.
+3. Press **Publish release**.
+
+Drafts and pre-releases are not sent. The upload is refused when the version in the zip differs from the tag or has no entry in the changelog. Versions that are already on Thunderstore are skipped.

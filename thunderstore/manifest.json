@@ -1,6 +1,6 @@
 {
   "name": "ArtGallery",
-  "version_number": "0.6.0",
+  "version_number": "1.0.0",
   "website_url": "https://github.com/the-kingpun/ArtGallery",
   "description": "Picture frames, banners and theatre signs that show your own images, from a file, a network folder or a web address.",
   "dependencies": [
