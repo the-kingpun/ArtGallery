@@ -1,8 +1,8 @@
 {
   "name": "ArtGallery",
-  "version_number": "0.3.0",
+  "version_number": "0.5.0",
   "website_url": "https://github.com/the-kingpun/ArtGallery",
-  "description": "Picture frames that show your own images, from a file, a network folder or a web address.",
+  "description": "Picture frames and banners that show your own images, from a file, a network folder or a web address.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2333",
     "ValheimModding-Jotunn-2.30.3"

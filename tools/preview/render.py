@@ -1,8 +1,9 @@
 """Renders the models that this project's Program.cs wrote. Needs Blender's bpy package.
 
-Usage: python3 render.py <folder> <pixels> <icon|view> <name>...   A name is a style and the number of a size, as in oval0.
-The images are written beside the models. "icon" looks straight at the front.
+Usage: python3 render.py <folder> <pixels> <icon|view|back> <name>...   A name is a style and the number of a size, as in oval0.
+The images are written beside the models. "icon" looks straight at the front, or from the side at desktop frames.
 """
+import math
 import os
 import sys
 
@@ -12,12 +13,12 @@ from mathutils import Vector
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', '')
 D = sys.argv[1]
 
-def run(name,out,res,icon,view=(0.25,0.15)):
+def run(name,out,res,icon,back,view=(0.25,0.15)):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc=bpy.context.scene
     L=open(os.path.join(D, name + '.txt')).read().split('\n')
     fin=[f.split(':') for f in L[0].split()]
-    W,H,ph,B,bh=map(float,L[1].split())
+    W,H,ph,B,bh,*desk=map(float,L[1].split())
     n=int(L[2])
     V=[list(map(float,l.split())) for l in L[3:3+n]]
     T=[list(map(int,l.split())) for l in L[3+n:] if l]
@@ -64,8 +65,18 @@ def run(name,out,res,icon,view=(0.25,0.15)):
     sc.collection.objects.link(co)
     sc.camera=co
     S=max(W,H)+2*B
-    d=Vector((0,-1,0)) if icon else Vector((view[0],-1,view[1])).normalized()
-    co.location=d*S*3
+    mid=Vector((0,0,0))
+    if desk:
+        y,z,sx,sy,scale,lean=desk
+        for o in (ob,po):
+            o.location=(0,z,y)
+            o.rotation_euler=(-math.radians(lean),0,0)
+            o.scale=(scale,)*3
+        S=max(sx,sy)*1.12
+        mid=Vector((0,0,sy/2))
+        if icon: view=(1.15,0.3)
+    d=Vector((0,-1,0)) if icon and not desk else Vector((view[0],1 if back else -1,view[1])).normalized()
+    co.location=mid+d*S*3
     co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler()
     cam.type='ORTHO'
     cam.ortho_scale=S*1.04
@@ -90,4 +101,4 @@ def run(name,out,res,icon,view=(0.25,0.15)):
     sc.render.filepath=out
     bpy.ops.render.render(write_still=True)
 for name in sys.argv[4:]:
-    run(name, os.path.join(D, name + '.png'), int(sys.argv[2]), sys.argv[3] == 'icon')
+    run(name, os.path.join(D, name + '.png'), int(sys.argv[2]), sys.argv[3] == 'icon', sys.argv[3] == 'back', *([(0.8,0.35)] if sys.argv[3] == 'back' else []))

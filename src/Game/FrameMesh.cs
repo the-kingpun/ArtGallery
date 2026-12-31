@@ -12,15 +12,80 @@ namespace ArtGallery
     {
         private static readonly Dictionary<string, Mesh> Cache = new Dictionary<string, Mesh>();
 
-        public static Mesh Body(FrameStyle style, Shape shape) => Get(style.Id + "/body/" + shape.Label, () => MakeBody(style, shape));
+        public static Mesh Body(FrameStyle style, Shape shape) => Get(style.ModelId + "/body/" + shape.Label, () => MakeBody(style, shape));
 
         /// <summary>The picture. Its texture coordinates go from 0 to 1.</summary>
-        public static Mesh Picture(FrameStyle style, Shape shape) => Get(style.Id + "/picture/" + shape.Label, () =>
+        public static Mesh Picture(FrameStyle style, Shape shape) => Get(style.ModelId + "/picture/" + shape.Label, () =>
         {
             var m = new MeshData();
             m.Rect(shape.Width, shape.Height, PictureZ(style), Vector3.back, true);
             return m;
         });
+
+        /// <summary>A picture without a panel behind it, for images with see-through parts. It has a front and a back.</summary>
+        public static Mesh ClearPicture(FrameStyle style, Shape shape) => Get(style.ModelId + "/clear/" + shape.Label, () =>
+        {
+            var m = new MeshData();
+            m.Rect(shape.Width, shape.Height, -0.0005f, Vector3.back, true);
+            m.Rect(shape.Width, shape.Height, 0.0005f, Vector3.forward, true);
+            return m;
+        });
+
+        public static Mesh Stand(FrameStyle style, Shape shape) => Get(style.ModelId + "/stand/" + shape.Label, () => MakeStand(style, shape));
+
+        /// <summary>
+        /// The stand: where its top is, as a part of the frame's height, the angle between it and an upright line in
+        /// degrees, and its thickness.
+        /// </summary>
+        private const float HingeHeight = 0.72f, StandAngle = 20f, StandThickness = 0.014f;
+
+        /// <summary>
+        /// Where a desktop frame is: the place of its model, and the space it takes up. The bottom of that
+        /// space is at the origin.
+        /// </summary>
+        public static void Desktop(FrameStyle style, Shape shape, out Vector3 position, out Vector3 size)
+        {
+            const float scale = FrameStyle.DesktopScale;
+            float half = shape.Height / 2f + style.Border, cos = Mathf.Cos(FrameStyle.Lean * Mathf.Deg2Rad), sin = Mathf.Sin(FrameStyle.Lean * Mathf.Deg2Rad);
+            float front = -half * sin - FrameStyle.Depth * cos;
+            float back = Mathf.Max(half * sin, Foot(half) + StandThickness);
+            position = new Vector3(0f, half * cos, -(front + back) / 2f) * scale;
+            size = new Vector3(shape.Width + style.Border * 2f, half * 2f * cos + FrameStyle.Depth * sin, back - front) * scale;
+        }
+
+        /// <summary>The front of the stand on the table, measured from the middle of the frame.</summary>
+        private static float Foot(float half)
+        {
+            float lean = FrameStyle.Lean * Mathf.Deg2Rad, hinge = half * (HingeHeight * 2f - 1f);
+            return hinge * Mathf.Sin(lean) + (hinge + half) * Mathf.Cos(lean) * Mathf.Tan(StandAngle * Mathf.Deg2Rad);
+        }
+
+        /// <summary>A board that is fixed to the back of the frame at its top, and stands on the table behind it.</summary>
+        public static MeshData MakeStand(FrameStyle style, Shape shape)
+        {
+            float half = shape.Height / 2f + style.Border, lean = FrameStyle.Lean * Mathf.Deg2Rad, cos = Mathf.Cos(lean), sin = Mathf.Sin(lean);
+            float hinge = half * (HingeHeight * 2f - 1f), bottom = Mathf.Min(shape.Width * 0.22f, 0.3f), top = bottom * 0.55f;
+            var m = new MeshData();
+            // Upwards and backwards as seen on the table, turned into the directions of the leaning frame.
+            Vector3 At(float x, float up, float away) => new Vector3(x, up * cos + away * sin, away * cos - up * sin);
+            Vector3 Top(float x, float behind) => At(x * top, hinge * cos, hinge * sin + behind);
+            Vector3 Bottom(float x, float behind) => At(x * bottom, -half * cos, Foot(half) + behind);
+            float height = (hinge + half) * cos;
+            void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outwards, bool wide)
+            {
+                Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+                if (Vector3.Dot(normal, outwards) < 0f) normal = -normal;
+                float u = wide ? 1f : 0.02f;
+                m.Quad(normal, new[] { a, b, c, d }, new[] { new Vector2(-bottom * u, 0f), new Vector2(bottom * u, 0f), new Vector2(top * u, height), new Vector2(-top * u, height) });
+            }
+            const float t = StandThickness;
+            Face(Bottom(-1f, t), Bottom(1f, t), Top(1f, t), Top(-1f, t), Vector3.forward, true);
+            Face(Bottom(-1f, 0f), Bottom(1f, 0f), Top(1f, 0f), Top(-1f, 0f), Vector3.back, true);
+            Face(Bottom(1f, 0f), Bottom(1f, t), Top(1f, t), Top(1f, 0f), Vector3.right, false);
+            Face(Bottom(-1f, 0f), Bottom(-1f, t), Top(-1f, t), Top(-1f, 0f), Vector3.left, false);
+            Face(Top(-1f, 0f), Top(1f, 0f), Top(1f, t), Top(-1f, t), Vector3.up, false);
+            return m;
+        }
 
         /// <summary>How far a matte stands out from the picture, and how wide its slanted edge is, in metres.</summary>
         private const float MatteHeight = 0.005f, BevelWidth = 0.007f;

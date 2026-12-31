@@ -29,7 +29,10 @@ namespace ArtGallery
         public static readonly Finish Navy = new Finish("navy", 0.45f, 0.15f);
         public static readonly Finish Black = new Finish("black", 0.4f, 0.15f);
 
-        public static readonly Finish[] All = { Pine, Honey, Weathered, Dark, Gold, Bronze, Navy, Black };
+        /// <summary>The stand of desktop frames.</summary>
+        public static readonly Finish Card = new Finish("card", 0.04f, 0f);
+
+        public static readonly Finish[] All = { Pine, Honey, Weathered, Dark, Gold, Bronze, Navy, Black, Card };
     }
 
     /// <summary>A strip of the frame that goes all around the picture.</summary>
@@ -48,7 +51,7 @@ namespace ArtGallery
 
     /// <summary>
     /// Everything that makes one kind of frame different from the others. A new frame is a new entry in <see cref="All"/>,
-    /// with a name in <see cref="Pieces"/> and an icon.
+    /// with names in <see cref="Pieces"/> and icons. Its desktop version is made from it.
     /// </summary>
     internal sealed class FrameStyle
     {
@@ -57,6 +60,10 @@ namespace ArtGallery
 
         /// <summary>Part of the names in saved worlds. Never change it.</summary>
         public string Id;
+        /// <summary>The style that this one shares its models with.</summary>
+        public string ModelId;
+        /// <summary>A small frame that leans back on a stand. Its model is the same as that of the frame for walls.</summary>
+        public bool Desktop;
         public IReadOnlyList<Shape> Shapes = Shape.Ratios;
         /// <summary>Null for a panel without a frame.</summary>
         public Moulding[] Mouldings;
@@ -93,10 +100,30 @@ namespace ArtGallery
             }
         }
 
+        /// <summary>The picture of a desktop frame is this many metres wide or high, whichever is less.</summary>
+        public const float DesktopScale = 0.3f;
+        /// <summary>How far a desktop frame leans back, in degrees.</summary>
+        public const float Lean = 15f;
+
+        private static FrameStyle[] WithDesktop(params FrameStyle[] styles)
+        {
+            var all = new List<FrameStyle>(styles);
+            foreach (FrameStyle style in styles)
+            {
+                style.ModelId = style.Id;
+                if (style.Mouldings == null) continue;
+                var desktop = (FrameStyle)style.MemberwiseClone();
+                desktop.Id = style.Id + "_desk";
+                desktop.Desktop = true;
+                desktop.Amount = Math.Max(1, style.Amount / 2);
+                all.Add(desktop);
+            }
+            return all.ToArray();
+        }
+
         private static Vector3 P(float x, float height, float color = 0f) => new Vector3(x, height, color);
 
-        public static readonly FrameStyle[] All =
-        {
+        public static readonly FrameStyle[] All = WithDesktop(
             new FrameStyle
             {
                 Id = "pine", PictureHeight = 0.055f, Border = 0.1f,
@@ -187,8 +214,7 @@ namespace ArtGallery
                         }
                     }
                 }
-            }
-        };
+            });
 
         public static FrameStyle Find(string id) => Array.Find(All, s => s.Id == id);
     }
