@@ -1,0 +1,32 @@
+using System;
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace ArtGallery
+{
+    internal static class Settings
+    {
+        public static ConfigEntry<string> BuildCategories { get; private set; }
+        public static ConfigEntry<KeyCode> RatioKey { get; private set; }
+        public static ConfigEntry<int> LargestImage { get; private set; }
+        public static ConfigEntry<int> StoreLimit { get; private set; }
+
+        public static event Action Changed;
+
+        public static void Bind(ConfigFile config)
+        {
+            BuildCategories = config.Bind("General", "Build menu categories", "Decor", new ConfigDescription(
+                "Categories of the build menu that show the pieces of this mod, with commas in between, as in " +
+                "Decor, Furniture. A name that is not in the menu yet becomes a new category. Empty for Decor."));
+            RatioKey = config.Bind("General", "Ratio key", KeyCode.N,
+                "Changes the ratio of a picture frame before it is placed. Together with Shift it goes back.");
+            LargestImage = config.Bind("Images", "Largest image size", 2048, new ConfigDescription(
+                "Images with a longer side than this, in pixels, are made smaller in memory. Lower it if the game runs out of memory.",
+                new AcceptableValueRange<int>(256, 4096)));
+            StoreLimit = config.Bind("Images", "Space for shared images", 500, new ConfigDescription(
+                "How many MB of images from players a server keeps. After that it takes no new ones. On a server, the server's setting counts.",
+                new AcceptableValueRange<int>(10, 10000)));
+            config.SettingChanged += (_, __) => Changed?.Invoke();
+        }
+    }
+}

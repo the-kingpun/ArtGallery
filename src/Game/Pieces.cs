@@ -1,0 +1,235 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ArtGallery.Core;
+using Jotunn.Configs;
+using Jotunn.Entities;
+using Jotunn.Managers;
+using Jotunn.Utils;
+using UnityEngine;
+
+namespace ArtGallery
+{
+    /// <summary>Creates the building pieces.</summary>
+    internal static class Pieces
+    {
+        /// <summary>Snap points of panels: corners, middles of the sides, and the center. X and Y are from -1 to 1.</summary>
+        private static readonly (string Name, int X, int Y)[] SnapPoints =
+        {
+            ("Center", 0, 0), ("Top left", -1, 1), ("Top", 0, 1), ("Top right", 1, 1), ("Right", 1, 0),
+            ("Bottom right", 1, -1), ("Bottom", 0, -1), ("Bottom left", -1, -1), ("Left", -1, 0)
+        };
+
+        /// <summary>For the wood, and for frames without an image.</summary>
+        public static Material Wood { get; private set; }
+        public static Material Canvas { get; private set; }
+
+        public static void Register()
+        {
+            AddTexts();
+            PrefabManager.OnVanillaPrefabsAvailable += Create;
+            PrefabManager.OnPrefabsRegistered += UseStandardShader;
+            Settings.Changed += BuildTags.Apply;
+        }
+
+        public static bool Contains(Piece piece) => piece != null && piece.GetComponent<PictureFrame>() != null;
+
+        private static void Create()
+        {
+            PrefabManager.OnVanillaPrefabsAvailable -= Create;
+            foreach (FrameStyle style in FrameStyle.All) Create(style);
+            BuildTags.Apply();
+        }
+
+        private static void Create(FrameStyle style)
+        {
+            // Copies a vanilla piece for its build, damage and network behaviour, and strips its looks.
+            GameObject prefab = PrefabManager.Instance.CreateClonedPrefab(style.Prefab, "woodwall");
+            if (Wood == null)
+            {
+                Material source = prefab.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
+                Wood = new Material(source) { name = "ArtGallery_pine", mainTexture = Texture("pine.png") };
+                Canvas = new Material(source) { name = "ArtGallery_canvas", mainTexture = Solid(new Color32(236, 230, 216, 255)) };
+            }
+            for (int i = prefab.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(prefab.transform.GetChild(i).gameObject);
+            foreach (Component c in prefab.GetComponents<Component>())
+                if (c is Collider || c is Renderer || c is MeshFilter || c is LODGroup) Object.DestroyImmediate(c);
+
+            Transform looks = new GameObject("New") { layer = prefab.layer }.transform;
+            looks.SetParent(prefab.transform, false);
+            AddModel(looks, PictureFrame.BodyName, Wood);
+            AddModel(looks, PictureFrame.PictureName, Canvas);
+            prefab.AddComponent<BoxCollider>();
+            // Not for frames: the snap points of walls are inside the wall, and would pull the frame in.
+            foreach (var point in style.Profile == null ? SnapPoints : new (string Name, int X, int Y)[0])
+            {
+                var snap = new GameObject(point.Name) { tag = "snappoint" };
+                snap.transform.SetParent(prefab.transform, false);
+                snap.SetActive(false);
+            }
+
+            var wear = prefab.GetComponent<WearNTear>();
+            wear.m_new = wear.m_worn = wear.m_broken = looks.gameObject;
+            wear.m_noRoofWear = false;
+            wear.m_noSupportWear = false;
+            // These still pointed at the parts removed above.
+            wear.m_autoCreateFragments = false;
+            wear.m_fragmentRoots = new GameObject[0];
+            var piece = prefab.GetComponent<Piece>();
+            piece.m_groundPiece = false;
+            piece.m_groundOnly = false;
+            // The game then moves the piece until it touches the surface, so frames hang on walls and not inside them.
+            piece.m_clipEverything = false;
+            // Lets Infinity Hammer change the size, and saves it with the piece.
+            prefab.GetComponent<ZNetView>().m_syncInitialScale = true;
+
+            prefab.AddComponent<PictureFrame>().StyleId = style.Id;
+            SetSize(prefab, style, style.Shapes[0]);
+            if (!GUIManager.IsHeadless()) SetModel(prefab, style, style.Shapes[0]);
+
+            var config = new PieceConfig
+            {
+                Name = "$artgallery_" + style.Id,
+                Description = "$artgallery_" + style.Id + "_desc",
+                PieceTable = "Hammer",
+                Category = "Misc",
+                CraftingStation = "piece_workbench",
+                Icon = Icon("piece_" + style.Id + ".png"),
+                Requirements = new[] { new RequirementConfig("Wood", style.Wood, 0, true) }
+            };
+            PieceManager.Instance.AddPiece(new CustomPiece(prefab, false, config));
+            BuildTags.Pieces.Add(piece);
+        }
+
+        private static void AddModel(Transform parent, string name, Material material)
+        {
+            var part = new GameObject(name) { layer = parent.gameObject.layer };
+            part.transform.SetParent(parent, false);
+            part.AddComponent<MeshFilter>();
+            part.AddComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        public static GameObject Child(GameObject piece, string name) => piece.transform.Find("New/" + name).gameObject;
+
+        public static void SetModel(GameObject piece, FrameStyle style, Shape shape)
+        {
+            Child(piece, PictureFrame.BodyName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Body(style, shape);
+            Child(piece, PictureFrame.PictureName).GetComponent<MeshFilter>().sharedMesh = FrameMesh.Picture(style, shape);
+        }
+
+        /// <summary>What the game needs to know about the size: where the piece can be touched, and where it snaps.</summary>
+        public static void SetSize(GameObject piece, FrameStyle style, Shape shape)
+        {
+            var size = new Vector3(shape.Width + style.Border * 2f, shape.Height + style.Border * 2f, FrameStyle.Depth);
+            var box = piece.GetComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0f, style.Behind - FrameStyle.Depth / 2f);
+            box.size = size;
+            foreach (var point in SnapPoints)
+            {
+                Transform snap = piece.transform.Find(point.Name);
+                if (snap != null) snap.localPosition = new Vector3(point.X * size.x / 2f, point.Y * size.y / 2f, 0f);
+            }
+        }
+
+        /// <summary>
+        /// The game's own shader for building pieces bends every surface a little. Unity's Standard shader does not, and
+        /// shows images as they are.
+        /// </summary>
+        private static void UseStandardShader()
+        {
+            if (GUIManager.IsHeadless() || Wood == null || Wood.shader.name == "Standard") return;
+            string from = "the game's pieces";
+            Shader shader = ZNetScene.instance.m_prefabs.Where(p => p != null)
+                .SelectMany(p => p.GetComponentsInChildren<MeshRenderer>(true)).SelectMany(r => r.sharedMaterials)
+                .Where(m => m != null && m.shader != null && m.shader.name == "Standard").Select(m => m.shader).FirstOrDefault();
+            if (shader == null)
+            {
+                from = "Jotunn";
+                shader = PrefabManager.Cache.GetPrefab<Shader>("Standard");
+            }
+            if (shader == null)
+            {
+                from = "Unity";
+                shader = Shader.Find("Standard");
+            }
+            if (shader == null)
+            {
+                Plugin.Log.LogWarning("Standard shader not found. Frames use the game's shader and will look a little bent.");
+                return;
+            }
+            Plugin.Log.LogInfo("Standard shader found through " + from + ".");
+            foreach (Material material in new[] { Wood, Canvas })
+            {
+                Texture texture = material.mainTexture;
+                var clean = new Material(shader);
+                clean.SetFloat("_Glossiness", 0.08f);
+                clean.SetFloat("_Metallic", 0f);
+                material.shader = shader;
+                material.CopyPropertiesFromMaterial(clean);
+                material.mainTexture = texture;
+                Object.Destroy(clean);
+            }
+        }
+
+        private static byte[] ReadAsset(string name)
+        {
+            using (Stream stream = typeof(Pieces).Assembly.GetManifestResourceStream(name))
+            {
+                var data = new MemoryStream();
+                stream.CopyTo(data);
+                return data.ToArray();
+            }
+        }
+
+        private static Texture2D Texture(string name)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            AssetUtils.LoadImage(texture, ReadAsset(name));
+            texture.wrapMode = TextureWrapMode.Repeat;
+            texture.filterMode = FilterMode.Trilinear;
+            texture.anisoLevel = 8;
+            return texture;
+        }
+
+        private static Texture2D Solid(Color32 color)
+        {
+            var texture = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            texture.SetPixels32(Enumerable.Repeat(color, 16).ToArray());
+            texture.Apply();
+            return texture;
+        }
+
+        private static Sprite Icon(string name)
+        {
+            Texture2D texture = Texture(name);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+        }
+
+        private static void AddTexts()
+        {
+            string key = Settings.RatioKey.Value.ToString();
+            LocalizationManager.Instance.GetLocalization().AddTranslation("English", new Dictionary<string, string>
+            {
+                { "artgallery_pine", "Pine Picture Frame" },
+                { "artgallery_pine_desc", "A plain wooden frame for an image of your choice. Press " + key + " to change the ratio before you place it." },
+                { "artgallery_panel", "Frameless Picture" },
+                { "artgallery_panel_desc", "Shows an image of your choice. Build your own frame around it. Press " + key + " to change the size before you place it." },
+                { "artgallery_vertical", "vertical" },
+                { "artgallery_horizontal", "horizontal" },
+                { "artgallery_change_ratio", "Next size" },
+                { "artgallery_choose", "Choose image" },
+                { "artgallery_topic", "Path or web address of a PNG or JPG image" },
+                { "artgallery_loading", "Loading..." },
+                { "artgallery_bad_path", "Enter a full path, a network path or a web address" },
+                { "artgallery_no_file", "The file does not exist" },
+                { "artgallery_unreadable", "The file could not be read" },
+                { "artgallery_too_large", "The image is too large" },
+                { "artgallery_not_image", "This is not a PNG or JPG image" },
+                { "artgallery_no_download", "The image could not be downloaded" },
+                { "artgallery_not_shared", "The server does not have this image" },
+                { "artgallery_no_space", "The image could not be saved" }
+            });
+        }
+    }
+}
