@@ -27,8 +27,8 @@ namespace ArtGallery
                 "How much smaller than the frame an image with a matte is, in percent. On a server, the server's setting counts.",
                 new AcceptableValueRange<float>(0f, 50f), new ConfigurationManagerAttributes { IsAdminOnly = true }));
             MatteColor = config.Bind("Matte", "Default matte color", "F4EFE4", new ConfigDescription(
-                "Hex color of a matte until a player chooses another one. On a server, the server's setting counts.",
-                null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
+                "Hex color for the mattes of frames that you place from now on. Frames that are already placed keep their " +
+                "color. Every frame can also get its own color with Alt and the Use key."));
             LargestImage = config.Bind("Images", "Largest image size", 2048, new ConfigDescription(
                 "Images with a longer side than this, in pixels, are made smaller in memory. Lower it if the game runs out of memory.",
                 new AcceptableValueRange<int>(256, 4096)));

@@ -40,10 +40,11 @@ namespace ArtGallery
         private string Source => Placed ? _view.GetZDO().GetString(SourceKey) : "";
         private string Hash => Placed ? _view.GetZDO().GetString(HashKey) : "";
 
-        private FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey), 0, ImageFit.Modes) : FitMode.Crop;
-        /// <summary>The color this frame was given, or an empty text.</summary>
+        private FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey, (int)Style.Fit), 0, ImageFit.Modes) : FitMode.Crop;
+        /// <summary>The color that is saved with this frame, or an empty text.</summary>
         private string OwnColor => Placed ? HexColor.Parse(_view.GetZDO().GetString(ColorKey)) ?? "" : "";
-        private string MatteColor => OwnColor.Length > 0 ? OwnColor : HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
+        private string MatteColor => OwnColor.Length > 0 ? OwnColor : DefaultColor;
+        private static string DefaultColor => HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
         /// <summary>Everything besides the image that changes how it is drawn.</summary>
         private string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + transform.localScale.ToString("F3");
 
@@ -64,6 +65,8 @@ namespace ArtGallery
             if (!Placed || _view.GetZDO().GetInt(ShapeKey, -1) >= 0) return;
             ShapeIndex = RatioChoice.Get(StyleId);
             _view.GetZDO().Set(ShapeKey, ShapeIndex);
+            // Saved now, so that a later change of the setting does not recolor this frame.
+            _view.GetZDO().Set(ColorKey, DefaultColor);
             ApplyShape();
         }
 
@@ -85,6 +88,8 @@ namespace ArtGallery
         private void Refresh()
         {
             if (!Placed) return;
+            // Frames from before version 0.3.0 keep the color they have now.
+            if (_view.IsOwner() && OwnColor.Length == 0) _view.GetZDO().Set(ColorKey, DefaultColor);
             int shape = _view.GetZDO().GetInt(ShapeKey, 0);
             if (shape != ShapeIndex)
             {
@@ -222,7 +227,7 @@ namespace ArtGallery
             public void SetText(string text)
             {
                 if (_frame == null || !_frame.Placed) return;
-                string color = string.IsNullOrWhiteSpace(text) ? "" : HexColor.Parse(text);
+                string color = string.IsNullOrWhiteSpace(text) ? DefaultColor : HexColor.Parse(text);
                 if (color == null)
                 {
                     Tell("$artgallery_bad_color");

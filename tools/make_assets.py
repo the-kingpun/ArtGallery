@@ -1,6 +1,8 @@
-"""Draws the wood texture and the build menu icons.
+"""Draws the wood texture and the icon of the frameless picture.
 
-Usage: python3 make_assets.py <output folder> [folder for the Thunderstore icon]. Needs Pillow and NumPy.
+The icons of the frames are renders, see tools/preview.
+
+Usage: python3 make_assets.py <output folder>. Needs Pillow and NumPy.
 """
 import os
 import sys
@@ -58,8 +60,55 @@ def icon(width, height, frame):
 
 
 pine().save(os.path.join(out, "pine.png"))
-icon(88, 120, 13).save(os.path.join(out, "piece_pine.png"))
 icon(104, 104, 0).save(os.path.join(out, "piece_panel.png"))
 
-if len(sys.argv) > 2:
-    icon(88, 120, 13).resize((256, 256), Image.LANCZOS).save(os.path.join(sys.argv[2], "icon.png"))
+
+def weathered(width=256, height=1024):
+    """An old board, 25 cm wide and 1 m long: grey and brown streaks, cracks and two knots."""
+    rng = np.random.default_rng(7)
+    y, x = np.mgrid[0:height, 0:width]
+    bend = waves(rng, height, width, [(1, 2, 0.35)])
+    knots = np.zeros((height, width))
+    for ky, kx in ((250, 70), (760, 180)):
+        d = np.hypot((x - kx) / 9, (y - ky) / 13)
+        knots += np.exp(-d ** 2 / 2)
+        bend += 1.6 * np.sign(x - kx) * np.exp(-((x - kx) / 40) ** 2 - ((y - ky) / 60) ** 2)
+    rings = 0.5 + 0.5 * np.sin(2 * np.pi * 15 * x / width + 1.1 * bend)
+    fibre = waves(rng, height, width, [(60, 3, 0.13), (120, 5, 0.12)])
+    grey = np.clip(0.5 + waves(rng, height, width, [(3, 3, 0.17), (9, 2, 0.09)]), 0, 1)[..., None]
+    base = np.array([164, 122, 78.0]) * (1 - grey) + np.array([134, 126, 118.0]) * grey
+    shade = 0.95 - 0.2 * rings ** 2 + 0.3 * fibre
+    cracks = np.sin(2 * np.pi * 9 * x / width + 0.9 * bend) > 0.99
+    cracks &= waves(rng, height, width, [(4, 5, 0.3)]) > 0.35
+    shade = np.where(cracks, shade * 0.45, shade)[..., None]
+    k = np.clip(knots, 0, 1)[..., None]
+    colour = base * shade * (1 - k) + np.array([112, 66, 34.0]) * k
+    return Image.fromarray(np.clip(colour, 0, 255).astype("uint8"))
+
+
+def dark(size=256):
+    rng = np.random.default_rng(5)
+    fibre = waves(rng, size, size, [(30, 2, 0.2), (80, 3, 0.2)])[..., None]
+    return Image.fromarray(np.clip(np.array([58, 38, 28.0]) * (1 + 0.28 * fibre), 0, 255).astype("uint8"))
+
+
+def paint(seed, stops, spots, width=128, height=256):
+    """Colors from the lowest parts (left) to the highest (right), with a little wear along the other way."""
+    rng = np.random.default_rng(seed)
+    at = np.linspace(0, 1, width)[None, :] + 0.05 * waves(rng, height, width, [(3, 9, 0.4), (6, 25, 0.35)])
+    # The far ends stay clean, because the texture repeats there.
+    at = np.clip(at, 0, 1)
+    p = [s[0] for s in stops]
+    colour = np.stack([np.interp(at, p, [s[1][c] for s in stops]) for c in range(3)], -1)
+    colour *= 1 + spots * waves(rng, height, width, [(8, 40, 0.3), (14, 80, 0.3)])[..., None]
+    return Image.fromarray(np.clip(colour, 0, 255).astype("uint8"))
+
+
+honey = np.asarray(pine()).astype(float) * np.array([0.88, 0.74, 0.55])
+Image.fromarray(honey.astype("uint8")).save(os.path.join(out, "honey.png"))
+weathered().save(os.path.join(out, "weathered.png"))
+dark().save(os.path.join(out, "dark.png"))
+paint(1, [(0, (66, 34, 10)), (.25, (122, 72, 22)), (.5, (190, 132, 50)), (.8, (232, 184, 92)), (1, (255, 226, 150))], .07).save(os.path.join(out, "gold.png"))
+paint(2, [(0, (44, 24, 14)), (.25, (84, 46, 24)), (.5, (140, 86, 36)), (.8, (190, 130, 52)), (1, (222, 168, 82))], .09).save(os.path.join(out, "bronze.png"))
+paint(3, [(0, (10, 11, 16)), (.3, (30, 34, 46)), (.42, (52, 46, 40)), (.65, (134, 100, 50)), (1, (214, 172, 100))], .08).save(os.path.join(out, "navy.png"))
+paint(4, [(0, (9, 9, 10)), (.2, (22, 21, 21)), (.38, (50, 40, 28)), (.65, (138, 104, 52)), (1, (222, 184, 112))], .10).save(os.path.join(out, "black.png"))

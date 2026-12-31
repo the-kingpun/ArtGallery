@@ -20,8 +20,8 @@ namespace ArtGallery
             ("Bottom right", 1, -1), ("Bottom", 0, -1), ("Bottom left", -1, -1), ("Left", -1, 0)
         };
 
-        /// <summary>For the wood, and for frames without an image.</summary>
-        public static Material Wood { get; private set; }
+        private static readonly Dictionary<Finish, Material> Finishes = new Dictionary<Finish, Material>();
+        /// <summary>For frames without an image.</summary>
         public static Material Canvas { get; private set; }
 
         public static void Register()
@@ -45,10 +45,11 @@ namespace ArtGallery
         {
             // Copies a vanilla piece for its build, damage and network behaviour, and strips its looks.
             GameObject prefab = PrefabManager.Instance.CreateClonedPrefab(style.Prefab, "woodwall");
-            if (Wood == null)
+            if (Canvas == null)
             {
                 Material source = prefab.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
-                Wood = new Material(source) { name = "ArtGallery_pine", mainTexture = Texture("pine.png") };
+                foreach (Finish finish in Finish.All)
+                    Finishes[finish] = new Material(source) { name = "ArtGallery_" + finish.Texture, mainTexture = Texture(finish.Texture + ".png") };
                 Canvas = new Material(source) { name = "ArtGallery_canvas", mainTexture = Solid(new Color32(236, 230, 216, 255)) };
             }
             for (int i = prefab.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(prefab.transform.GetChild(i).gameObject);
@@ -57,13 +58,13 @@ namespace ArtGallery
 
             Transform looks = new GameObject("New") { layer = prefab.layer }.transform;
             looks.SetParent(prefab.transform, false);
-            AddModel(looks, PictureFrame.BodyName, Wood);
+            AddModel(looks, PictureFrame.BodyName, style.Finishes.Select(f => Finishes[f]).ToArray());
             AddModel(looks, PictureFrame.PictureName, Canvas);
             AddModel(looks, PictureFrame.MatteName, Canvas);
             AddModel(looks, PictureFrame.BevelName, Canvas);
             prefab.AddComponent<BoxCollider>();
             // Not for frames: the snap points of walls are inside the wall, and would pull the frame in.
-            foreach (var point in style.Profile == null ? SnapPoints : new (string Name, int X, int Y)[0])
+            foreach (var point in style.Mouldings == null ? SnapPoints : new (string Name, int X, int Y)[0])
             {
                 var snap = new GameObject(point.Name) { tag = "snappoint" };
                 snap.transform.SetParent(prefab.transform, false);
@@ -97,18 +98,18 @@ namespace ArtGallery
                 Category = "Misc",
                 CraftingStation = "piece_workbench",
                 Icon = Icon("piece_" + style.Id + ".png"),
-                Requirements = new[] { new RequirementConfig("Wood", style.Wood, 0, true) }
+                Requirements = new[] { new RequirementConfig(style.Material, style.Amount, 0, true) }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(prefab, false, config));
             BuildTags.Pieces.Add(piece);
         }
 
-        private static void AddModel(Transform parent, string name, Material material)
+        private static void AddModel(Transform parent, string name, params Material[] materials)
         {
             var part = new GameObject(name) { layer = parent.gameObject.layer };
             part.transform.SetParent(parent, false);
             part.AddComponent<MeshFilter>();
-            part.AddComponent<MeshRenderer>().sharedMaterial = material;
+            part.AddComponent<MeshRenderer>().sharedMaterials = materials;
         }
 
         public static GameObject Child(GameObject piece, string name) => piece.transform.Find("New/" + name).gameObject;
@@ -152,7 +153,7 @@ namespace ArtGallery
         /// </summary>
         private static void UseStandardShader()
         {
-            if (GUIManager.IsHeadless() || Wood == null || Wood.shader.name == "Standard") return;
+            if (GUIManager.IsHeadless() || Canvas == null || Canvas.shader.name == "Standard") return;
             string from = "the game's pieces";
             Shader shader = ZNetScene.instance.m_prefabs.Where(p => p != null)
                 .SelectMany(p => p.GetComponentsInChildren<MeshRenderer>(true)).SelectMany(r => r.sharedMaterials)
@@ -173,17 +174,20 @@ namespace ArtGallery
                 return;
             }
             Plugin.Log.LogInfo("Standard shader found through " + from + ".");
-            foreach (Material material in new[] { Wood, Canvas })
-            {
-                Texture texture = material.mainTexture;
-                var clean = new Material(shader);
-                clean.SetFloat("_Glossiness", 0.08f);
-                clean.SetFloat("_Metallic", 0f);
-                material.shader = shader;
-                material.CopyPropertiesFromMaterial(clean);
-                material.mainTexture = texture;
-                Object.Destroy(clean);
-            }
+            Clean(Canvas, shader, 0.08f, 0f);
+            foreach (var finish in Finishes) Clean(finish.Value, shader, finish.Key.Gloss, finish.Key.Metal);
+        }
+
+        private static void Clean(Material material, Shader shader, float gloss, float metal)
+        {
+            Texture texture = material.mainTexture;
+            var clean = new Material(shader);
+            clean.SetFloat("_Glossiness", gloss);
+            clean.SetFloat("_Metallic", metal);
+            material.shader = shader;
+            material.CopyPropertiesFromMaterial(clean);
+            material.mainTexture = texture;
+            Object.Destroy(clean);
         }
 
         private static byte[] ReadAsset(string name)
@@ -224,10 +228,23 @@ namespace ArtGallery
         private static void AddTexts()
         {
             string key = Settings.RatioKey.Value.ToString();
+            string ratio = " Press " + key + " to change the ratio before you place it.";
             LocalizationManager.Instance.GetLocalization().AddTranslation("English", new Dictionary<string, string>
             {
                 { "artgallery_pine", "Pine Picture Frame" },
-                { "artgallery_pine_desc", "A plain wooden frame for an image of your choice. Press " + key + " to change the ratio before you place it." },
+                { "artgallery_pine_desc", "A plain wooden frame for an image of your choice." + ratio },
+                { "artgallery_slim", "Slim Picture Frame" },
+                { "artgallery_slim_desc", "A narrow dark frame for an image of your choice, with a matte." + ratio },
+                { "artgallery_rustic", "Rustic Picture Frame" },
+                { "artgallery_rustic_desc", "Weathered boards between strips of pine, for an image of your choice." + ratio },
+                { "artgallery_carved", "Carved Picture Frame" },
+                { "artgallery_carved_desc", "Rows of carved leaves under old gold paint, for an image of your choice." + ratio },
+                { "artgallery_gilded", "Gilded Picture Frame" },
+                { "artgallery_gilded_desc", "Scrolls and leaves covered in gold, for an image worthy of a jarl." + ratio },
+                { "artgallery_baroque", "Baroque Picture Frame" },
+                { "artgallery_baroque_desc", "Black with golden ornaments, for an image of your choice." + ratio },
+                { "artgallery_oval", "Oval Rose Frame" },
+                { "artgallery_oval_desc", "Golden roses around an oval opening, for an image of your choice." + ratio },
                 { "artgallery_panel", "Frameless Picture" },
                 { "artgallery_panel_desc", "Shows an image of your choice. Build your own frame around it. Press " + key + " to change the size before you place it." },
                 { "artgallery_vertical", "vertical" },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Six new frames: slim, rustic, carved, gilded, baroque and oval rose.
+- The default matte color is now each player's own setting. It applies to newly placed frames, and no longer changes those already placed.
+
 ## 0.2.0
 
 - Shift+Use changes the fit: scale and crop, stretch, or matte.

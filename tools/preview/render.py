@@ -1,0 +1,93 @@
+"""Renders the models that this project's Program.cs wrote. Needs Blender's bpy package.
+
+Usage: python3 render.py <folder> <pixels> <icon|view> <name>...   A name is a style and the number of a size, as in oval0.
+The images are written beside the models. "icon" looks straight at the front.
+"""
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', '')
+D = sys.argv[1]
+
+def run(name,out,res,icon,view=(0.25,0.15)):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc=bpy.context.scene
+    L=open(os.path.join(D, name + '.txt')).read().split('\n')
+    fin=[f.split(':') for f in L[0].split()]
+    W,H,ph,B,bh=map(float,L[1].split())
+    n=int(L[2])
+    V=[list(map(float,l.split())) for l in L[3:3+n]]
+    T=[list(map(int,l.split())) for l in L[3+n:] if l]
+    # art.png in the same folder is the picture. Unity x,y,z -> Blender x,z,y (viewed from -y); this swap flips handedness exactly like Unity
+    me=bpy.data.meshes.new('b')
+    me.from_pydata([(v[0],v[2],v[1]) for v in V],[],[(t[0],t[2],t[1]) for t in T])
+    uv=me.uv_layers.new()
+    for l in me.loops: uv.data[l.index].uv=V[l.vertex_index][6:8]
+    for i,p in enumerate(me.polygons):
+        p.material_index=T[i][3]
+        p.use_smooth=True
+    me.normals_split_custom_set_from_vertices([Vector((v[3],v[5],v[4])).normalized() for v in V])
+    ob=bpy.data.objects.new('b',me)
+    sc.collection.objects.link(ob)
+    for f in fin:
+        m=bpy.data.materials.new(f[0])
+        m.use_nodes=True
+        nt=m.node_tree
+        bs=nt.nodes['Principled BSDF']
+        t=nt.nodes.new('ShaderNodeTexImage')
+        t.image=bpy.data.images.load(A+f[0]+'.png')
+        nt.links.new(t.outputs[0],bs.inputs['Base Color'])
+        bs.inputs['Roughness'].default_value=1-float(f[1])
+        bs.inputs['Metallic'].default_value=float(f[2])
+        me.materials.append(m)
+    pm=bpy.data.meshes.new('p')
+    y=bh-ph
+    pm.from_pydata([(-W/2,y,-H/2),(W/2,y,-H/2),(W/2,y,H/2),(-W/2,y,H/2)],[],[(0,1,2,3)])
+    u=pm.uv_layers.new()
+    for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): u.data[i].uv=c
+    po=bpy.data.objects.new('p',pm)
+    sc.collection.objects.link(po)
+    m=bpy.data.materials.new('pic')
+    m.use_nodes=True
+    nt=m.node_tree
+    bs=nt.nodes['Principled BSDF']
+    bs.inputs['Roughness'].default_value=.9
+    t=nt.nodes.new('ShaderNodeTexImage')
+    t.image=bpy.data.images.load(os.path.join(D, 'art.png'))
+    nt.links.new(t.outputs[0],bs.inputs['Base Color'])
+    pm.materials.append(m)
+    cam=bpy.data.cameras.new('c')
+    co=bpy.data.objects.new('c',cam)
+    sc.collection.objects.link(co)
+    sc.camera=co
+    S=max(W,H)+2*B
+    d=Vector((0,-1,0)) if icon else Vector((view[0],-1,view[1])).normalized()
+    co.location=d*S*3
+    co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler()
+    cam.type='ORTHO'
+    cam.ortho_scale=S*1.04
+    for loc,e in (((-2,-3,3),2.6),((3,-2,.5),.5)):
+        s=bpy.data.lights.new('s','SUN')
+        s.energy=e
+        s.angle=.15
+        so=bpy.data.objects.new('s',s)
+        sc.collection.objects.link(so)
+        so.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler()
+    w=bpy.data.worlds.new('w')
+    sc.world=w
+    w.use_nodes=True
+    w.node_tree.nodes['Background'].inputs[0].default_value=(.8,.85,.95,1)
+    w.node_tree.nodes['Background'].inputs[1].default_value=.55
+    sc.render.engine='CYCLES'
+    sc.cycles.samples=12
+    sc.cycles.use_denoising=False
+    sc.render.film_transparent=True
+    sc.render.resolution_x=sc.render.resolution_y=res
+    sc.view_settings.view_transform='Standard'
+    sc.render.filepath=out
+    bpy.ops.render.render(write_still=True)
+for name in sys.argv[4:]:
+    run(name, os.path.join(D, name + '.png'), int(sys.argv[2]), sys.argv[3] == 'icon')
