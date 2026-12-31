@@ -27,9 +27,9 @@ def pine(size=512):
     rng = np.random.default_rng(6)
     bend = waves(rng, size, size, [(2, 2, 0.35)])
     x = np.arange(size)[None, :] / size
-    rings = 0.5 + 0.5 * np.sin(2 * np.pi * 9 * x + 2.2 * bend)
+    rings = 0.5 + 0.5 * np.sin(2 * np.pi * 26 * x + 1.3 * bend)
     fibre = waves(rng, size, size, [(90, 2, 0.12), (200, 3, 0.10)])
-    shade = np.clip(0.55 * rings ** 3 + 0.25 * fibre + 0.2, 0, 1)[..., None]
+    shade = np.clip(0.42 * rings ** 3 + 0.25 * fibre + 0.2, 0, 1)[..., None]
     light, dark = np.array([238, 214, 170.0]), np.array([206, 168, 114.0])
     return Image.fromarray((light + (dark - light) * shade).astype("uint8"))
 
