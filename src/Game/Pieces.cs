@@ -23,6 +23,7 @@ namespace ArtGallery
         private static readonly Dictionary<Finish, Material> Finishes = new Dictionary<Finish, Material>();
         /// <summary>For frames without an image.</summary>
         public static Material Canvas { get; private set; }
+        internal static Material Of(Finish finish) => Finishes[finish];
 
         public static void Register()
         {
@@ -104,7 +105,7 @@ namespace ArtGallery
             BuildTags.Pieces.Add(piece);
         }
 
-        private static void AddModel(Transform parent, string name, params Material[] materials)
+        internal static void AddModel(Transform parent, string name, params Material[] materials)
         {
             var part = new GameObject(name) { layer = parent.gameObject.layer };
             part.transform.SetParent(parent, false);
@@ -200,7 +201,7 @@ namespace ArtGallery
             }
         }
 
-        private static Texture2D Texture(string name)
+        internal static Texture2D Texture(string name)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             AssetUtils.LoadImage(texture, ReadAsset(name));
@@ -218,7 +219,7 @@ namespace ArtGallery
             return texture;
         }
 
-        private static Sprite Icon(string name)
+        internal static Sprite Icon(string name)
         {
             Texture2D texture = Texture(name);
             texture.wrapMode = TextureWrapMode.Clamp;

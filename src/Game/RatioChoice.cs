@@ -26,10 +26,10 @@ namespace ArtGallery
             PictureFrame frame = ghost != null ? ghost.GetComponent<PictureFrame>() : null;
             if (frame == null) return;
             bool back = ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift);
-            Chosen[frame.StyleId] = Shape.Next(frame.ShapeIndex, back ? -1 : 1, frame.Style.Shapes.Count);
+            Chosen[frame.StyleId] = Shape.Next(frame.ShapeIndex, back ? -1 : 1, frame.Shapes.Count);
             // Makes a new preview, which reads the new choice.
             __instance.SetupPlacementGhost();
-            __instance.Message(MessageHud.MessageType.Center, frame.Style.Shapes[Get(frame.StyleId)].Label);
+            __instance.Message(MessageHud.MessageType.Center, frame.Shapes[Get(frame.StyleId)].Label);
         }
 
         [HarmonyPatch(typeof(Player), "SetupPlacementGhost"), HarmonyPostfix]
@@ -43,7 +43,7 @@ namespace ArtGallery
             _announced = style;
             if (style != null)
                 __instance.Message(MessageHud.MessageType.Center,
-                    frame.Style.Shapes[frame.ShapeIndex].Label + "\n[<color=yellow><b>" + Settings.RatioKey.Value + "</b></color>] $artgallery_change_ratio");
+                    frame.Shapes[frame.ShapeIndex].Label + "\n[<color=yellow><b>" + Settings.RatioKey.Value + "</b></color>] " + frame.ChoiceHint);
         }
 
         // Copying a placed frame with the hammer copies its ratio too.

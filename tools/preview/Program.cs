@@ -43,5 +43,56 @@ foreach (FrameStyle style in FrameStyle.All)
     }
     Console.WriteLine($"{style.Id}: {style.Shapes.Count} sizes, at most {most} triangles");
 }
+
+// Banners. The cloth is written in the color and shape that the game gets, from the raw pictures that render_banners.py made.
+foreach (BannerStyle style in BannerStyle.All)
+{
+    foreach (bool pole in new[] { false, true })
+    {
+        Vector3 rod = BannerMesh.RodAt(style, pole);
+        MeshData body = BannerMesh.Body(style, pole), cloth = BannerMesh.Cloth(style), clasps = BannerMesh.Clasps(style);
+        bool broken = new[] { body, cloth, clasps }.Any(m => m.Vertices.Concat(m.Normals).Any(p => float.IsNaN(p.x + p.y + p.z)));
+        float top = cloth.Vertices.Max(p => p.y), bottom = cloth.Vertices.Min(p => p.y), back = body.Vertices.Count > 0 ? body.Vertices.Max(p => p.z) : 0f, low = rod.y + bottom;
+        bool wrong = Math.Abs(top - style.Top) > 0.001f || Math.Abs(bottom - style.Bottom) > 0.001f;
+        bool inWall = !pole && back > BannerMesh.Wall + 0.001f, inGround = pole && low < 0.25f;
+        // The wind moves the cloth by 5 cm at most.
+        bool inPole = pole && cloth.Vertices.Where(p => p.y < -0.1f).Max(p => p.z) + rod.z + 0.05f > -BannerMesh.Pole;
+        if (broken || wrong || inWall || inGround || inPole)
+        {
+            problems++;
+            Console.WriteLine($"banner {style.Id}, pole {pole}: broken {broken}, cloth {top:0.000} to {bottom:0.000}, back {back:0.000}, above ground {low:0.000}, in pole {inPole}");
+        }
+        using var file = new StreamWriter(Path.Combine(folder, "banner_" + style.Id + (pole ? "_pole" : "_wall") + ".txt"));
+        file.WriteLine($"{style.Width} {style.Length} {rod.x} {rod.y} {rod.z} {(style.Rod > 0f ? 0 : 1)}");
+        foreach (MeshData mesh in new[] { body, cloth, clasps })
+        {
+            file.WriteLine(mesh.Vertices.Count + " " + mesh.Parts.Sum(p => p.Count / 3));
+            for (int i = 0; i < mesh.Vertices.Count; i++)
+            {
+                Vector3 v = mesh.Vertices[i], n = mesh.Normals[i];
+                file.WriteLine($"{v.x} {v.y} {v.z} {n.x} {n.y} {n.z} {mesh.Uv[i].x} {mesh.Uv[i].y} {BannerMesh.Hang(style, v.y)}");
+            }
+            for (int p = 0; p < mesh.Parts.Count; p++)
+                for (int i = 0; i < mesh.Parts[p].Count; i += 3)
+                    file.WriteLine($"{mesh.Parts[p][i]} {mesh.Parts[p][i + 1]} {mesh.Parts[p][i + 2]} {p}");
+        }
+        if (pole) Console.WriteLine($"banner {style.Id}: {body.Parts.Sum(p => p.Count / 3)} triangles, cloth {cloth.Parts[0].Count / 3}");
+    }
+    string raw = Path.Combine(folder, "folds_" + style.Id + ".raw");
+    if (!File.Exists(raw)) continue;
+    Color32[] Load(string name)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(folder, name + ".raw"));
+        return Enumerable.Range(0, data.Length / 4).Select(i => new Color32(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3])).ToArray();
+    }
+    Color32[] folds = Load("folds_" + style.Id);
+    int height = 1024, width = folds.Length / height;
+    if (Math.Abs(width / (float)height - style.Width / style.Length) > 0.002f) { problems++; Console.WriteLine(style.Id + ": the cloth has other proportions than its picture"); }
+    HexColor.Split(style.Color, out byte r, out byte g, out byte b);
+    void Save(string name, Color32[] pixels) => File.WriteAllBytes(Path.Combine(folder, name + ".raw"), pixels.SelectMany(c => new[] { c.r, c.g, c.b, c.a }).ToArray());
+    Save("blank_" + style.Id, ClothPainter.Paint(folds, width, height, 1, new Color32(r, g, b, 255), Load("trim_" + style.Id), null, Vector2.one, Vector2.zero));
+    if (File.Exists(Path.Combine(folder, "art_" + style.Id + ".raw")))
+        Save("image_" + style.Id, ClothPainter.Paint(folds, width, height, 2, new Color32(r, g, b, 255), null, Load("art_" + style.Id), Vector2.one, Vector2.zero));
+}
 Console.WriteLine(problems + " problems");
 return problems;

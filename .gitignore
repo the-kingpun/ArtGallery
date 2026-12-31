@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # Game and BepInEx DLLs, never commit these
 /refs/
+
+# Written by tools/make_templates.py, only the PNG files are kept
+/templates/*.psd

@@ -27,6 +27,9 @@ namespace ArtGallery.Core
             Panel(1, 1), Panel(2, 1), Panel(1, 2), Panel(2, 2), Panel(4, 2), Panel(2, 4), Panel(4, 4), Panel(4, 1), Panel(1, 4)
         };
 
+        /// <summary>How a banner stands. Its size depends on its style. Only add to the end.</summary>
+        public static readonly IReadOnlyList<Shape> Stands = new[] { new Shape("$artgallery_on_wall", 0f, 0f), new Shape("$artgallery_on_pole", 0f, 0f) };
+
         private static Shape Panel(int width, int height) => new Shape(width + " x " + height + " m", width, height);
 
         private static List<Shape> MakeRatios()

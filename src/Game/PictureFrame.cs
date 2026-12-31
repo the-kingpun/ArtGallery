@@ -28,25 +28,36 @@ namespace ArtGallery
 
         private ZNetView _view;
         private MeshRenderer _picture;
-        private Material _material;
-        private SharedImage _image;
-        private string _shown = "", _look = "";
+        private protected Material _material;
+        private protected SharedImage _image;
+        private string _shown = "";
+        protected string _look = "";
         /// <summary>Models that only this frame uses.</summary>
         private readonly System.Collections.Generic.List<Mesh> _meshes = new System.Collections.Generic.List<Mesh>();
-        private bool _drawn, _preparing;
+        protected bool _drawn;
+        private bool _preparing;
 
         internal FrameStyle Style => FrameStyle.Find(StyleId);
-        private bool Placed => _view != null && _view.IsValid();
+        // What is different for banners.
+        internal virtual System.Collections.Generic.IReadOnlyList<Shape> Shapes => Style.Shapes;
+        internal virtual string ChoiceHint => "$artgallery_change_ratio";
+        protected virtual FitMode FirstFit => Style.Fit;
+        protected virtual string FirstColor => HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
+        protected virtual bool HasColor => Fit == FitMode.Matte;
+        protected virtual string ColorName => "$artgallery_color";
+        protected virtual string ColorTopic => "$artgallery_color_topic";
+        protected virtual string Name(FitMode fit) => "$artgallery_fit_" + fit.ToString().ToLowerInvariant();
+
+        protected bool Placed => _view != null && _view.IsValid();
         private string Source => Placed ? _view.GetZDO().GetString(SourceKey) : "";
         private string Hash => Placed ? _view.GetZDO().GetString(HashKey) : "";
 
-        private FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey, (int)Style.Fit), 0, ImageFit.Modes) : FitMode.Crop;
+        protected FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey, (int)FirstFit), 0, ImageFit.Modes) : FitMode.Crop;
         /// <summary>The color that is saved with this frame, or an empty text.</summary>
         private string OwnColor => Placed ? HexColor.Parse(_view.GetZDO().GetString(ColorKey)) ?? "" : "";
-        private string MatteColor => OwnColor.Length > 0 ? OwnColor : DefaultColor;
-        private static string DefaultColor => HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
+        protected string MatteColor => OwnColor.Length > 0 ? OwnColor : FirstColor;
         /// <summary>Everything besides the image that changes how it is drawn.</summary>
-        private string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + transform.localScale.ToString("F3");
+        protected string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + transform.localScale.ToString("F3");
 
         private void Awake()
         {
@@ -66,11 +77,11 @@ namespace ArtGallery
             ShapeIndex = RatioChoice.Get(StyleId);
             _view.GetZDO().Set(ShapeKey, ShapeIndex);
             // Saved now, so that a later change of the setting does not recolor this frame.
-            _view.GetZDO().Set(ColorKey, DefaultColor);
+            _view.GetZDO().Set(ColorKey, FirstColor);
             ApplyShape();
         }
 
-        private void ApplyShape()
+        protected virtual void ApplyShape()
         {
             FrameStyle style = Style;
             Shape shape = style.Shapes[ShapeIndex >= 0 && ShapeIndex < style.Shapes.Count ? ShapeIndex : 0];
@@ -89,7 +100,7 @@ namespace ArtGallery
         {
             if (!Placed) return;
             // Frames from before version 0.3.0 keep the color they have now.
-            if (_view.IsOwner() && OwnColor.Length == 0) _view.GetZDO().Set(ColorKey, DefaultColor);
+            if (_view.IsOwner() && OwnColor.Length == 0) _view.GetZDO().Set(ColorKey, FirstColor);
             int shape = _view.GetZDO().GetInt(ShapeKey, 0);
             if (shape != ShapeIndex)
             {
@@ -108,7 +119,7 @@ namespace ArtGallery
             if (!_drawn && (_image == null || !_image.Loading)) Draw();
         }
 
-        private void Draw()
+        protected virtual void Draw()
         {
             _drawn = true;
             _look = Look;
@@ -160,7 +171,7 @@ namespace ArtGallery
             _meshes.Clear();
         }
 
-        private void OnDestroy()
+        protected virtual void OnDestroy()
         {
             DestroyMeshes();
             ImageLoader.Release(_image);
@@ -186,8 +197,8 @@ namespace ArtGallery
             {
                 text += "\n[<color=yellow><b>$KEY_Use</b></color>] $artgallery_choose" +
                         "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $artgallery_fit: " + Name(Fit);
-                if (Fit == FitMode.Matte)
-                    text += "\n[<color=yellow><b>Alt + $KEY_Use</b></color>] $artgallery_color: #" + MatteColor;
+                if (HasColor)
+                    text += "\n[<color=yellow><b>Alt + $KEY_Use</b></color>] " + ColorName + ": #" + MatteColor;
             }
             return Localization.instance.Localize(text);
         }
@@ -204,16 +215,14 @@ namespace ArtGallery
                 Tell("$artgallery_fit: " + Name(next));
                 return true;
             }
-            if (Fit == FitMode.Matte && (ZInput.GetKey(KeyCode.LeftAlt) || ZInput.GetKey(KeyCode.RightAlt)))
+            if (HasColor && (ZInput.GetKey(KeyCode.LeftAlt) || ZInput.GetKey(KeyCode.RightAlt)))
             {
-                TextInput.instance.RequestText(new ColorInput(this), "$artgallery_color_topic", 7);
+                TextInput.instance.RequestText(new ColorInput(this), ColorTopic, 7);
                 return true;
             }
             TextInput.instance.RequestText(this, "$artgallery_topic", MaxPathLength);
             return true;
         }
-
-        private static string Name(FitMode fit) => "$artgallery_fit_" + fit.ToString().ToLowerInvariant();
 
         /// <summary>The text window for the color. The frame itself is the one for the image.</summary>
         private sealed class ColorInput : TextReceiver
@@ -227,7 +236,7 @@ namespace ArtGallery
             public void SetText(string text)
             {
                 if (_frame == null || !_frame.Placed) return;
-                string color = string.IsNullOrWhiteSpace(text) ? DefaultColor : HexColor.Parse(text);
+                string color = string.IsNullOrWhiteSpace(text) ? _frame.FirstColor : HexColor.Parse(text);
                 if (color == null)
                 {
                     Tell("$artgallery_bad_color");
