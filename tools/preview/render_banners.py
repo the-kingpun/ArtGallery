@@ -21,7 +21,6 @@ if sys.argv[2] == 'raw':
         folds = Image.open(A + 'banner_' + s + '.png').convert('RGBA')
         # Unity counts rows from the bottom.
         open(os.path.join(D, 'folds_%s.raw' % s), 'wb').write(np.asarray(folds)[::-1].tobytes())
-        open(os.path.join(D, 'trim_%s.raw' % s), 'wb').write(np.asarray(Image.open(A + 'trim_' + s + '.png').convert('RGBA'))[::-1].tobytes())
         art = os.path.join(D, 'art_%s.png' % s)
         if os.path.exists(art):
             size = (folds.width * 2, folds.height * 2)

@@ -7,10 +7,9 @@ namespace ArtGallery
     {
         /// <param name="folds">Shading in red (128 changes nothing) and the outline in alpha. See tools/make_banners.py.</param>
         /// <param name="times">How many times finer the result is than the folds.</param>
-        /// <param name="trim">Painted on the cloth, or null.</param>
         /// <param name="picture">The image in its place, in the size of the result, or null.</param>
         /// <param name="scale">With the offset: turns a place on the cloth into one on the image. The image covers only what is between 0 and 1.</param>
-        public static Color32[] Paint(Color32[] folds, int width, int height, int times, Color32 cloth, Color32[] trim, Color32[] picture, Vector2 scale, Vector2 offset)
+        public static Color32[] Paint(Color32[] folds, int width, int height, int times, Color32 cloth, Color32[] picture, Vector2 scale, Vector2 offset)
         {
             int wide = width * times, tall = height * times;
             var result = new Color32[wide * tall];
@@ -41,7 +40,6 @@ namespace ArtGallery
                         alpha = (a.a + (b.a - a.a) * fx) * (1f - fy) + (c.a + (d.a - c.a) * fx) * fy;
                     }
                     float red = cloth.r, green = cloth.g, blue = cloth.b;
-                    if (trim != null) Cover(trim[times == 1 ? i : y / times * width + x / times], ref red, ref green, ref blue);
                     float u = (x + 0.5f) / wide * scale.x + offset.x;
                     if (row && u >= 0f && u <= 1f) Cover(picture[i], ref red, ref green, ref blue);
                     shade /= 128f;

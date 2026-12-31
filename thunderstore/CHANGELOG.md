@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Banners without an image are one solid color, without painted ornaments.
+- New way to fit an image on the frameless picture: a transparent matte.
+
 ## 0.5.0
 
 - Four banners that show your own images: the shape of the game's banner, straight, tattered and with two tails. They move like the game's banners and hang on a wall or stand on a pole.

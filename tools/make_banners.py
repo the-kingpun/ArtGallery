@@ -9,7 +9,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy.ndimage import gaussian_filter, label
 
 # Pixels from the top to the bottom of every banner
@@ -139,8 +139,6 @@ def tattered(out, width=1.0, length=3.0):
     for px, py, pl, pw in ((.075, .42, .03, .008), (.93, .36, .09, .012), (.90, .60, .17, .011), (.10, .66, .2, .012), (.17, .74, .11, .01), (.82, .72, .12, .012), (.95, .1, .02, .009)):
         rip(rng, mask, px * w, py * h, pl * h, pw * w, rng.uniform(-.03, .03))
     height = folds(rng, h, w, 2.6, 5.5, .10, True) + 6 * cloud(rng, h, w, w * .12, h * .07) + swags(h, w, loops, .05, 9, 3, .16)
-    stripe = ((np.abs(x / w - .14) < .035) | (np.abs(x / w - .86) < .035)) * .55
-    trim(out, "tattered", mask, stripe * cloth_grain(rng, h, w), (26, 4, 3))
     return finish(height, mask, rng, "tattered", out, .9)
 
 
@@ -165,7 +163,6 @@ def swallowtail(out, width=1.2, length=2.8):
     for px, py, pl, pw in ((.055, .11, .04, .013), (.13, .06, .028, .012), (.945, .37, .10, .010), (.90, .40, .035, .012), (.05, .62, .06, .013), (.94, .70, .07, .012), (.88, .82, .06, .010)):
         rip(rng, mask, px * w, py * h, pl * h, pw * w, rng.uniform(-.03, .03))
     height = swags(h, w, [-.02, 1.02], .13, 11, 5, .5) + folds(rng, h, w, 1.7, 5, .16, False) + 6 * cloud(rng, h, w, w * .13, h * .06)
-    trim(out, "swallowtail", mask, scrolls(h, w) * cloth_grain(rng, h, w), (176, 122, 52))
     return finish(height, mask, rng, "swallowtail", out, .8)
 
 
@@ -182,9 +179,6 @@ def classic(out, width=1.18, length=2.974):
     inner = np.minimum(np.minimum(x - m, w - m - x), (end - y) * .9)
     hem = 2.4 * np.exp(-((inner - .028 * w) / (.004 * w)) ** 2)
     height = folds(rng, h, w, 2.8, 5.5, .07, True) + 3.5 * cloud(rng, h, w, w * .14, h * .08) - hem
-    band = (inner > .055 * w) & (inner < .075 * w)
-    band |= (inner > .09 * w) & (inner < .10 * w)
-    trim(out, "classic", mask, band * cloth_grain(rng, h, w), (214, 190, 140))
     return finish(height, mask, rng, "classic", out, .25)
 
 
@@ -198,68 +192,7 @@ def straight(out, width=1.2, length=2.4):
     inner = np.minimum(np.minimum(x - m, w - m - x), h - m - y)
     hem = 2.2 * np.exp(-((inner - .025 * w) / (.0035 * w)) ** 2)
     height = folds(rng, h, w, 2.3, 5.5, .09, True) + 3.5 * cloud(rng, h, w, w * .14, h * .08) - hem
-    # A band of diamonds near both ends
-    wide = w / 9
-    drawn = np.zeros((h, w))
-    for middle in (.17 * h, .90 * h):
-        d = np.abs((x % wide) - wide / 2) + np.abs(y - middle)
-        drawn[(d < wide * .42) & (d > wide * .22)] = 1
-        drawn[d < wide * .1] = 1
-        for off in (-.62, .62):
-            drawn[np.abs(y - middle - off * wide) < .007 * w] = 1
-    trim(out, "straight", mask, drawn * cloth_grain(rng, h, w), (226, 200, 150))
     return finish(height, mask, rng, "straight", out, .2)
-
-
-def cloth_grain(rng, h, w):
-    return np.clip(.86 + .10 * cloud(rng, h, w, 9, 9), 0, 1)
-
-
-def trim(out, name, mask, strength, colour):
-    """What is painted on a banner that has no image yet."""
-    colour = np.broadcast_to(np.array(colour, float), mask.shape + (3,)) if np.ndim(colour) == 1 else colour
-    alpha = gaussian_filter(np.clip(strength, 0, 1).astype(float), .7) * 255
-    px = np.concatenate([colour, alpha[..., None]], -1)
-    Image.fromarray(np.clip(px, 0, 255).astype("uint8"), "RGBA").save(os.path.join(out, "trim_" + name + ".png"), optimize=True)
-
-
-def scrolls(h, w):
-    """Vines in both lower corners. Drawn from curls and leaves."""
-    k = 3
-    im = Image.new("L", (w * k, h * k), 0)
-    d = ImageDraw.Draw(im)
-
-    def stroke(points, first, last):
-        for i, (px, py) in enumerate(points):
-            r = (first + (last - first) * i / (len(points) - 1)) * w * k / 2
-            d.ellipse([px * w * k - r, py * w * k - r, px * w * k + r, py * w * k + r], fill=255)
-
-    def curl(cx, cy, radius, start, turn, thick):
-        t = np.linspace(0, 1, 420)
-        a, r = np.radians(start + turn * t), radius * (1 - .8 * t ** .85)
-        stroke(list(zip(cx + r * np.cos(a), cy + r * np.sin(a))), thick, thick * .55)
-        ex, ey = cx + r[-1] * np.cos(a[-1]), cy + r[-1] * np.sin(a[-1])
-        stroke([(ex, ey)] * 2, thick * 1.5, thick * 1.5)
-
-    def leaf(x0, y0, angle, length, width, bend):
-        t = np.linspace(0, 1, 160)
-        a = np.radians(angle + bend * t)
-        xs, ys = x0 + np.cumsum(np.cos(a)) * length / 160, y0 + np.cumsum(np.sin(a)) * length / 160
-        for px, py, s in zip(xs, ys, np.sin(np.pi * np.clip(t * .93 + .07, 0, 1)) ** .8):
-            r = max(s * width / 2, .002) * w * k
-            d.ellipse([px * w * k - r, py * w * k - r, px * w * k + r, py * w * k + r], fill=255)
-
-    base = 1.42 * h / w / 2.333
-    curl(.23, base + .02, .15, 200, 480, .030)
-    curl(.20, base - .27, .085, 100, -430, .024)
-    curl(.17, base + .27, .080, 250, 420, .022)
-    t = np.linspace(0, 1, 500)
-    stroke(list(zip(.085 + .03 * np.sin(t * 9), base - .42 + t * .82)), .020, .030)
-    for x0, y0, a, l, wd, b in ((.10, base - .40, -70, .16, .055, 40), (.09, base - .30, -20, .15, .045, -50), (.10, base - .12, 200, .10, .05, 60), (.33, base + .10, 30, .15, .05, -70),
-                                (.24, base - .16, -30, .13, .045, 70), (.10, base + .16, 20, .13, .05, 50), (.09, base + .36, 80, .14, .06, -40), (.23, base + .02, 250, .09, .06, 60), (.19, base + .33, 20, .09, .04, -60)):
-        leaf(x0, y0, a, l, wd, b)
-    half = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
-    return np.maximum(half, half[:, ::-1])
 
 
 if __name__ == "__main__":
@@ -271,9 +204,7 @@ if __name__ == "__main__":
         at = 20
         for im, (name, code) in zip(made, colours.items()):
             px = np.asarray(im).astype(float)
-            over = np.asarray(Image.open(os.path.join(folder, "trim_" + name + ".png"))).astype(float)
             cloth = np.array([int(code[i:i + 2], 16) for i in (0, 2, 4)], float)
-            cloth = cloth + (over[..., :3] - cloth) * over[..., 3:] / 255
             sheet.paste(Image.fromarray(np.clip(cloth * px[..., :1] / 128, 0, 255).astype("uint8")), (at, 20), im.getchannel("A"))
             at += im.width + 40
         sheet.save(os.path.join(sys.argv[2], "banners.png"))

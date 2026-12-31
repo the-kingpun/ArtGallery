@@ -285,6 +285,7 @@ namespace ArtGallery
                 { "artgallery_fit_crop", "Scale and crop" },
                 { "artgallery_fit_stretch", "Stretch" },
                 { "artgallery_fit_matte", "Matte" },
+                { "artgallery_fit_clearmatte", "Transparent matte" },
                 { "artgallery_color", "Matte color" },
                 { "artgallery_color_topic", "Matte color as a hex code, such as F4EFE4. Empty for the default." },
                 { "artgallery_bad_color", "This is not a hex color. Use six digits, such as F4EFE4" },

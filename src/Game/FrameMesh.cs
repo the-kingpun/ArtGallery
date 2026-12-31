@@ -23,13 +23,15 @@ namespace ArtGallery
         });
 
         /// <summary>A picture without a panel behind it, for images with see-through parts. It has a front and a back.</summary>
-        public static Mesh ClearPicture(FrameStyle style, Shape shape) => Get(style.ModelId + "/clear/" + shape.Label, () =>
+        public static Mesh ClearPicture(FrameStyle style, Shape shape) => Get(style.ModelId + "/clear/" + shape.Label, () => MakeClearPicture(shape.Width, shape.Height));
+
+        public static MeshData MakeClearPicture(float width, float height)
         {
             var m = new MeshData();
-            m.Rect(shape.Width, shape.Height, -0.0005f, Vector3.back, true);
-            m.Rect(shape.Width, shape.Height, 0.0005f, Vector3.forward, true);
+            m.Rect(width, height, -0.0005f, Vector3.back, true);
+            m.Rect(width, height, 0.0005f, Vector3.forward, true);
             return m;
-        });
+        }
 
         public static Mesh Stand(FrameStyle style, Shape shape) => Get(style.ModelId + "/stand/" + shape.Label, () => MakeStand(style, shape));
 

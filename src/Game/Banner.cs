@@ -16,6 +16,7 @@ namespace ArtGallery
         protected override FitMode FirstFit => FitMode.Crop;
         protected override string FirstColor => BannerStyle.Color;
         protected override bool HasColor => true;
+        protected override int Modes => ImageFit.Modes;
         protected override string ColorName => "$artgallery_cloth_color";
         protected override string ColorTopic => "$artgallery_cloth_color_topic";
         protected override string Name(FitMode fit) => fit == FitMode.Matte ? "$artgallery_fit_whole" : base.Name(fit);

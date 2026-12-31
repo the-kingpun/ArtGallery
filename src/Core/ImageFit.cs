@@ -7,11 +7,12 @@ namespace ArtGallery.Core
     }
 
     /// <summary>What to do with an image that has other proportions than its frame. Frames save the number.</summary>
-    public enum FitMode { Crop, Stretch, Matte }
+    public enum FitMode { Crop, Stretch, Matte, ClearMatte }
 
     public static class ImageFit
     {
-        public const int Modes = 3;
+        /// <summary>How many there are for frames and banners. Only pictures without a frame have the clear matte, which is the last.</summary>
+        public const int Modes = 3, PanelModes = 4;
 
         /// <summary>The largest size with the image's proportions that fits in the frame, made smaller by some percent.</summary>
         public static void Matte(float imageWidth, float imageHeight, float frameWidth, float frameHeight, float smaller,

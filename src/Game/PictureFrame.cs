@@ -46,6 +46,8 @@ namespace ArtGallery
         protected virtual FitMode FirstFit => Style.Fit;
         protected virtual string FirstColor => HexColor.Parse(Settings.MatteColor.Value) ?? "F4EFE4";
         protected virtual bool HasColor => Fit == FitMode.Matte;
+        /// <summary>How many ways there are to fit an image, from the first.</summary>
+        protected virtual int Modes => Style.Mouldings == null ? ImageFit.PanelModes : ImageFit.Modes;
         protected virtual string ColorName => "$artgallery_color";
         protected virtual string ColorTopic => "$artgallery_color_topic";
         protected virtual string Name(FitMode fit) => "$artgallery_fit_" + fit.ToString().ToLowerInvariant();
@@ -54,7 +56,7 @@ namespace ArtGallery
         private string Source => Placed ? _view.GetZDO().GetString(SourceKey) : "";
         private string Hash => Placed ? _view.GetZDO().GetString(HashKey) : "";
 
-        protected FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey, (int)FirstFit), 0, ImageFit.Modes) : FitMode.Crop;
+        protected FitMode Fit => Placed ? (FitMode)Shape.Next(_view.GetZDO().GetInt(FitKey, (int)FirstFit), 0, Modes) : FitMode.Crop;
         /// <summary>The color that is saved with this frame, or an empty text.</summary>
         private string OwnColor => Placed ? HexColor.Parse(_view.GetZDO().GetString(ColorKey)) ?? "" : "";
         protected string MatteColor => OwnColor.Length > 0 ? OwnColor : FirstColor;
@@ -142,16 +144,17 @@ namespace ArtGallery
             FitMode fit = Fit;
             if (fit == FitMode.Crop) part = ImageFit.Crop(texture.width, texture.height, width, height);
             else if (fit == FitMode.Matte) DrawMatte(shape, texture, scale, width, height);
-            // Without a frame, nothing is behind the see-through parts of an image. With a matte there is one.
+            // Without a frame, nothing is behind the see-through parts of an image. With a colored matte there is one.
             if (_clear != null) Destroy(_clear);
             _clear = Style.Mouldings == null && fit != FitMode.Matte && _image.Clear != null ? ClearMaterial.Make(_image.Clear) : null;
             Material material = _clear;
-            if (material != null)
+            if (material != null || fit == FitMode.ClearMatte)
             {
                 Pieces.Child(gameObject, BodyName).GetComponent<MeshFilter>().sharedMesh = null;
-                _picture.GetComponent<MeshFilter>().sharedMesh = FrameMesh.ClearPicture(Style, shape);
+                if (fit == FitMode.ClearMatte) DrawClearMatte(texture, scale, width, height);
+                else _picture.GetComponent<MeshFilter>().sharedMesh = FrameMesh.ClearPicture(Style, shape);
             }
-            else
+            if (material == null)
             {
                 if (_material == null) _material = new Material(Pieces.Canvas);
                 material = _material;
@@ -170,6 +173,13 @@ namespace ArtGallery
             Use(PictureName, picture, null);
             Use(MatteName, matte, Pieces.Plain(color));
             Use(BevelName, bevel, Pieces.Plain(HexColor.Edge(color)));
+        }
+
+        /// <summary>The image as large as with a matte, and nothing around it.</summary>
+        private void DrawClearMatte(Texture2D texture, Vector3 scale, float width, float height)
+        {
+            ImageFit.Matte(texture.width, texture.height, width, height, Settings.MatteMargin.Value, out float wide, out float tall);
+            Use(PictureName, FrameMesh.MakeClearPicture(wide / scale.x, tall / scale.y).ToMesh("ArtGallery/clear matte picture"), null);
         }
 
         private void Use(string part, Mesh mesh, Material material)
@@ -224,7 +234,7 @@ namespace ArtGallery
             if (hold || !Placed || _preparing || !PrivateArea.CheckAccess(transform.position)) return false;
             if (alt)
             {
-                FitMode next = (FitMode)Shape.Next((int)Fit, 1, ImageFit.Modes);
+                FitMode next = (FitMode)Shape.Next((int)Fit, 1, Modes);
                 _view.ClaimOwnership();
                 _view.GetZDO().Set(FitKey, (int)next);
                 Refresh();

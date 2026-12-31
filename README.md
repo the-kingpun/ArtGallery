@@ -24,12 +24,13 @@ All are in the Hammer under **Decor** and need a workbench nearby. Frames are 8 
 
 - Before placing, press **N** to change the ratio and **Shift+N** to go back.
 - Press **Use** on a placed frame and enter where the image is: a file (`D:\Pictures\tree.png`), a network folder (`\\nas\pictures\tree.png`) or a web address (`https://...`). An empty text removes the image.
-- PNG and JPG work. In frames, and with a matte, see-through parts show an empty canvas. Photos from phones are turned the right way up.
+- PNG and JPG work. In frames, and with a colored matte, see-through parts show an empty canvas. Photos from phones are turned the right way up.
 - Press **Shift+Use** to change how an image fits that has other proportions than the frame:
   - **Scale and crop** fills the frame and cuts off the rest evenly. This is the default, except for the slim frame.
   - **Stretch** pulls the image to the size of the frame.
   - **Matte** shows the whole image, a little smaller than the frame, with a colored matte with slanted edges around it.
-- With a matte, press **Alt+Use** to enter its color as a hex code, such as `F4EFE4`. The default color in the settings is used for frames that you place from then on. Frames that are already placed keep theirs.
+  - **Transparent matte** is only for the frameless picture. The image has the same size as with a matte, but nothing is around it, for PNG and JPG alike.
+- With a colored matte, press **Alt+Use** to enter its color as a hex code, such as `F4EFE4`. The default color in the settings is used for frames that you place from then on. Frames that are already placed keep theirs.
 
 ## Banners
 

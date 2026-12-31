@@ -73,17 +73,16 @@ namespace ArtGallery
 
         private void Start(BannerStyle style, Texture2D source, Place place, string color)
         {
-            Color32[] folds = Asset("banner_" + style.Id, out int width, out int height), trim = null, picture = null;
+            Color32[] folds = Asset("banner_" + style.Id, out int width, out int height), picture = null;
             int times = 1;
-            if (source == null) trim = Asset("trim_" + style.Id, out _, out _);
-            else
+            if (source != null)
             {
                 // Twice as fine when the image has that much detail.
                 if (source.height / place.Scale.y > height * 1.25f || source.width / place.Scale.x > width * 1.25f) times = 2;
                 picture = Read(source, width * times, height * times, place);
             }
             HexColor.Split(color, out byte r, out byte g, out byte b);
-            Task<Color32[]> task = Task.Run(() => ClothPainter.Paint(folds, width, height, times, new Color32(r, g, b, 255), trim, picture, place.Scale, place.Offset));
+            Task<Color32[]> task = Task.Run(() => ClothPainter.Paint(folds, width, height, times, new Color32(r, g, b, 255), picture, place.Scale, place.Offset));
             Plugin.Instance.StartCoroutine(Finish(task, width * times, height * times));
         }
 

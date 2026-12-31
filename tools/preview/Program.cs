@@ -118,9 +118,9 @@ foreach (BannerStyle style in BannerStyle.All)
     if (Math.Abs(width / (float)height - style.Width / style.Length) > 0.002f) { problems++; Console.WriteLine(style.Id + ": the cloth has other proportions than its picture"); }
     HexColor.Split(style.Color, out byte r, out byte g, out byte b);
     void Save(string name, Color32[] pixels) => File.WriteAllBytes(Path.Combine(folder, name + ".raw"), pixels.SelectMany(c => new[] { c.r, c.g, c.b, c.a }).ToArray());
-    Save("blank_" + style.Id, ClothPainter.Paint(folds, width, height, 1, new Color32(r, g, b, 255), Load("trim_" + style.Id), null, Vector2.one, Vector2.zero));
+    Save("blank_" + style.Id, ClothPainter.Paint(folds, width, height, 1, new Color32(r, g, b, 255), null, Vector2.one, Vector2.zero));
     if (File.Exists(Path.Combine(folder, "art_" + style.Id + ".raw")))
-        Save("image_" + style.Id, ClothPainter.Paint(folds, width, height, 2, new Color32(r, g, b, 255), null, Load("art_" + style.Id), Vector2.one, Vector2.zero));
+        Save("image_" + style.Id, ClothPainter.Paint(folds, width, height, 2, new Color32(r, g, b, 255), Load("art_" + style.Id), Vector2.one, Vector2.zero));
 }
 Console.WriteLine(problems + " problems");
 return problems;
