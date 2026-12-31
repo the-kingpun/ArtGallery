@@ -15,7 +15,10 @@ namespace ArtGallery
     internal sealed class SharedImage
     {
         public string Key;
+        /// <summary>Without see-through parts. They have the color of an empty canvas.</summary>
         public Texture2D Texture;
+        /// <summary>The same image with its see-through parts, or null when it has none.</summary>
+        public Texture2D Clear;
         public string Problem;
         public bool Loading = true;
         public int Users;
@@ -26,6 +29,7 @@ namespace ArtGallery
         /// <summary>Longest side of the copy that other players get, in pixels.</summary>
         public const int CopySize = 1024;
         private const int CopyQuality = 90;
+        private const int LargestPng = 2 * 1024 * 1024;
         private const int LargestFile = 64 * 1024 * 1024;
         private const int LongestSide = 16384;
         private const long MostPixels = 50_000_000;
@@ -51,6 +55,7 @@ namespace ArtGallery
             if (image == null || --image.Users > 0) return;
             if (Images.TryGetValue(image.Key, out SharedImage current) && current == image) Images.Remove(image.Key);
             if (image.Texture != null) Object.Destroy(image.Texture);
+            if (image.Clear != null) Object.Destroy(image.Clear);
         }
 
         private static IEnumerator Load(SharedImage image)
@@ -61,8 +66,23 @@ namespace ArtGallery
 
             if (image.Users > 0 && file.Problem == null)
             {
-                image.Texture = Decode(file.Data, Settings.LargestImage.Value, false);
-                if (image.Texture == null) file.Problem = "$artgallery_not_image";
+                Texture2D texture = Decode(file.Data, Settings.LargestImage.Value, out Color32[] pixels, out byte[] alpha);
+                if (texture == null) file.Problem = "$artgallery_not_image";
+                else if (alpha == null) image.Texture = Finish(texture);
+                else
+                {
+                    image.Texture = Finish(Copy(texture, Flatten(pixels)));
+                    // Far beyond the edges, for the smaller versions of the texture that are used at a distance.
+                    int[] from = Transparency.Neighbours(alpha, texture.width, texture.height, 64);
+                    var filled = new Color32[pixels.Length];
+                    for (int i = 0; i < filled.Length; i++)
+                    {
+                        filled[i] = pixels[from[i]];
+                        filled[i].a = pixels[i].a;
+                    }
+                    texture.SetPixels32(filled);
+                    image.Clear = Finish(texture);
+                }
             }
             image.Problem = file.Problem;
             image.Loading = false;
@@ -149,8 +169,8 @@ namespace ArtGallery
         }
 
         /// <summary>
-        /// Makes a small copy of a file and sends it to the server. It is always a new JPG, because the original can contain
-        /// the place where a photo was taken.
+        /// Makes a small copy of a file and sends it to the server. It is always a new file, because the original can contain
+        /// the place where a photo was taken. It is a JPG, or a PNG when the image has see-through parts.
         /// </summary>
         /// <param name="done">Gets the hash of the copy, or a problem.</param>
         public static void Share(string path, Action<string, string> done) => Plugin.Instance.StartCoroutine(ShareRoutine(path, done));
@@ -164,14 +184,26 @@ namespace ArtGallery
                 done(null, file.Problem);
                 yield break;
             }
-            Texture2D texture = Decode(file.Data, CopySize, true);
-            if (texture == null)
+            byte[] copy = null;
+            // A PNG of a photo can be large. A smaller picture is better than one that the server refuses.
+            for (int size = CopySize; size >= CopySize / 4 && (copy == null || copy.Length > LargestPng); size /= 2)
             {
-                done(null, "$artgallery_not_image");
-                yield break;
+                Texture2D texture = Decode(file.Data, size, out Color32[] pixels, out byte[] alpha);
+                if (texture == null)
+                {
+                    done(null, "$artgallery_not_image");
+                    yield break;
+                }
+                if (alpha != null)
+                {
+                    // Hidden colors would only make the file larger.
+                    for (int i = 0; i < pixels.Length; i++) if (pixels[i].a == 0) pixels[i] = default;
+                    texture.SetPixels32(pixels);
+                }
+                copy = alpha != null ? texture.EncodeToPNG() : texture.EncodeToJPG(CopyQuality);
+                Object.Destroy(texture);
+                if (alpha == null) break;
             }
-            byte[] copy = texture.EncodeToJPG(CopyQuality);
-            Object.Destroy(texture);
             string hash = ImageData.Hash(copy);
             if (!ImageStore.Share(hash, copy, path))
             {
@@ -183,9 +215,42 @@ namespace ArtGallery
 
         private static readonly Color32 Background = new Color32(236, 230, 216, 255);
 
-        /// <summary>Turns a file into a texture that is not larger than allowed and has no transparent parts.</summary>
-        private static Texture2D Decode(byte[] data, int longest, bool readable)
+        private static Color32[] Flatten(Color32[] pixels)
         {
+            var flat = new Color32[pixels.Length];
+            for (int i = 0; i < flat.Length; i++)
+            {
+                flat[i] = Color32.Lerp(Background, pixels[i], pixels[i].a / 255f);
+                flat[i].a = 255;
+            }
+            return flat;
+        }
+
+        private static Texture2D NewTexture(int width, int height) => new Texture2D(width, height, TextureFormat.RGBA32, true)
+        {
+            wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8
+        };
+
+        private static Texture2D Copy(Texture2D texture, Color32[] pixels)
+        {
+            Texture2D copy = NewTexture(texture.width, texture.height);
+            copy.SetPixels32(pixels);
+            return copy;
+        }
+
+        /// <summary>Moves a texture to the graphics card.</summary>
+        private static Texture2D Finish(Texture2D texture)
+        {
+            texture.Apply(true, true);
+            return texture;
+        }
+
+        /// <summary>Turns a file into a texture that is not larger than allowed and is the right way up.</summary>
+        /// <param name="alpha">Null when the image has no see-through parts.</param>
+        private static Texture2D Decode(byte[] data, int longest, out Color32[] pixels, out byte[] alpha)
+        {
+            pixels = null;
+            alpha = null;
             var source = new Texture2D(2, 2, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear };
             if (!AssetUtils.LoadImage(source, data))
             {
@@ -198,29 +263,19 @@ namespace ArtGallery
             RenderTexture before = RenderTexture.active;
             Graphics.Blit(source, target);
             RenderTexture.active = target;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, true)
-            {
-                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8
-            };
+            Texture2D texture = NewTexture(width, height);
             texture.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
             RenderTexture.active = before;
             RenderTexture.ReleaseTemporary(target);
             Object.Destroy(source);
 
             int orientation = Orientation.Read(data);
-            Color32[] pixels = Orientation.Apply(orientation, texture.GetPixels32(), width, height);
-            bool changed = orientation > 1;
+            pixels = Orientation.Apply(orientation, texture.GetPixels32(), width, height);
             if (Orientation.SwapsSides(orientation)) texture.Reinitialize(height, width, TextureFormat.RGBA32, true);
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                byte alpha = pixels[i].a;
-                if (alpha == 255) continue;
-                pixels[i] = Color32.Lerp(Background, pixels[i], alpha / 255f);
-                pixels[i].a = 255;
-                changed = true;
-            }
-            if (changed) texture.SetPixels32(pixels);
-            texture.Apply(true, !readable);
+            if (orientation > 1) texture.SetPixels32(pixels);
+            var see = new byte[pixels.Length];
+            for (int i = 0; i < see.Length; i++) see[i] = pixels[i].a;
+            if (Transparency.Has(see)) alpha = see;
             return texture;
         }
     }

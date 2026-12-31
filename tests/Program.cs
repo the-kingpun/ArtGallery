@@ -83,6 +83,15 @@ for (int o = 1; o <= 8; o++)
     for (int i = 0; i < photo.Length; i++) Orientation.Read(photo.Take(i).ToArray());
 }
 
+// See-through images: 5 x 3, visible in the middle of the left side
+var clear = new byte[15];
+clear[5] = 200;
+Check(Transparency.Has(clear) && !Transparency.Has(new byte[] { 255, 254, 250 }), "see-through");
+int[] near = Transparency.Neighbours(clear, 5, 3, 2);
+Check(near.SequenceEqual(new[] { 5, 5, 2, 3, 4, 5, 5, 5, 8, 9, 5, 5, 12, 13, 14 }), "colors of neighbours");
+Check(Transparency.Neighbours(clear, 5, 3, 99).All(i => i == 5), "colors reach everything");
+Check(Transparency.Neighbours(new byte[6], 3, 2, 9).SequenceEqual(Enumerable.Range(0, 6)), "nothing visible");
+
 // Categories
 Check(CategoryList.Parse("").Single() == "Decor", "Decor by default");
 Check(CategoryList.Parse("Furniture, Gallery,, gallery ").SequenceEqual(new[] { "Furniture", "Gallery" }), "category list");

@@ -32,21 +32,25 @@ namespace ArtGallery
         private static bool IsServer => ZNet.instance != null && ZNet.instance.IsServer();
         // Beside the worlds, because this must survive as long as they do.
         private static string Folder => Path.Combine(Utils.GetSaveDataPath(FileHelpers.FileSource.Local), "ArtGallery");
-        private static string FileOf(string hash) => Path.Combine(Folder, hash + ".jpg");
+        private static readonly string[] Endings = { ".jpg", ".png" };
+
+        /// <summary>The file with a copy, or null.</summary>
+        private static string FileOf(string hash) => Endings.Select(e => Path.Combine(Folder, hash + e)).FirstOrDefault(File.Exists);
 
         public static void Register() => _rpc = NetworkManager.Instance.AddRPC("ArtGallery_Images", OnServer, OnClient);
 
-        public static bool Has(string hash) => ImageData.IsHash(hash) && File.Exists(FileOf(hash));
+        public static bool Has(string hash) => ImageData.IsHash(hash) && FileOf(hash) != null;
 
         public static byte[] Read(string hash)
         {
             if (!Has(hash)) return null;
             try
             {
-                byte[] data = File.ReadAllBytes(FileOf(hash));
+                string file = FileOf(hash);
+                byte[] data = File.ReadAllBytes(file);
                 if (ImageData.Hash(data) == hash) return data;
                 Plugin.Log.LogWarning("The shared image " + hash + " is damaged and will be fetched again.");
-                File.Delete(FileOf(hash));
+                File.Delete(file);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -61,9 +65,10 @@ namespace ArtGallery
             try
             {
                 Directory.CreateDirectory(Folder);
-                string part = FileOf(hash) + ".part";
+                // The first byte of every JPG is FF.
+                string file = Path.Combine(Folder, hash + (data[0] == 0xFF ? ".jpg" : ".png")), part = file + ".part";
                 File.WriteAllBytes(part, data);
-                File.Move(part, FileOf(hash));
+                File.Move(part, file);
                 if (_used >= 0) _used += data.Length;
                 return true;
             }
@@ -145,7 +150,7 @@ namespace ArtGallery
 
         private static long Used()
         {
-            if (_used < 0) _used = Directory.Exists(Folder) ? new DirectoryInfo(Folder).GetFiles("*.jpg").Sum(f => f.Length) : 0;
+            if (_used < 0) _used = Directory.Exists(Folder) ? new DirectoryInfo(Folder).GetFiles().Where(f => Endings.Contains(f.Extension)).Sum(f => f.Length) : 0;
             return _used;
         }
 
