@@ -1,6 +1,6 @@
 # Art Gallery
 
-Picture frames and banners for Valheim that show your own images. **This is an early test version.**
+Picture frames, banners and theatre signs for Valheim that show your own images. **This is an early test version.**
 
 - Seven frames, each in 2:3, 4:5, 3:4, 5:7, 1:1, 16:9 and 21:9, upright and sideways:
   - **Pine**: plain pale wood
@@ -12,6 +12,7 @@ Picture frames and banners for Valheim that show your own images. **This is an e
   - **Oval Rose**: black with golden roses around an oval opening
 - **Desktop frames**: each of the seven also comes small, leaning back on a stand, for tables and shelves. They have the same ratios, and the picture is 30 cm on its short side.
 - **Frameless Picture** in the sizes of the game's building pieces, from 1x1 to 4x4 m, to build your own frame around. See-through parts of a PNG are see-through in the game too, from both sides.
+- **Theatre Marquee**: a sign with light bulbs that run around it, in the same ratios as the frames.
 - **Banners** that move in the wind and are pushed aside by players, as the game's own banners are:
   - **Custom Banner**: the size and shape of the game's banner
   - **Straight Custom Banner**: whole cloth on a dark rod
@@ -31,6 +32,14 @@ All are in the Hammer under **Decor** and need a workbench nearby. Frames are 8 
   - **Matte** shows the whole image, a little smaller than the frame, with a colored matte with slanted edges around it.
   - **Transparent matte** is only for the frameless picture. The image has the same size as with a matte, but nothing is around it, for PNG and JPG alike.
 - With a colored matte, press **Alt+Use** to enter its color as a hex code, such as `F4EFE4`. The default color in the settings is used for frames that you place from then on. Frames that are already placed keep theirs.
+
+## Theatre Marquee
+
+Choosing an image and its fit works as for frames. Without an image, the sign shows an empty board for letters.
+
+Every third bulb is lit, and the lights move clockwise by one bulb every half second. Press **Ctrl+Use** to change their color with a hex code, such as `3C8CFF`. `000000` turns them off. The sign also lights up its surroundings in that color.
+
+The bulbs are a moving texture that all signs of one color share, and each sign has a single real light, so many signs do not slow the game down much.
 
 ## Banners
 
@@ -62,7 +71,7 @@ Copies are kept in the `ArtGallery` folder beside the game's saved worlds. Move 
 
 ## Scaling
 
-Frames and banners can be resized with [Infinity Hammer](https://thunderstore.io/c/valheim/p/JereKuusela/Infinity_Hammer/). It is optional.
+Frames, signs and banners can be resized with [Infinity Hammer](https://thunderstore.io/c/valheim/p/JereKuusela/Infinity_Hammer/). It is optional.
 
 ## Settings
 

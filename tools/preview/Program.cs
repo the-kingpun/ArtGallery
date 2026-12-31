@@ -56,8 +56,31 @@ foreach (FrameStyle style in FrameStyle.All)
             problems++;
             Console.WriteLine($"{style.Id} {shape.Label}: broken {broken}, sticks out {x:0.000} and {y:0.000} of {style.Border}, thickness {style.Behind - v.Min(p => p.z):0.000}");
         }
+        if (style.Round > 0f)
+        {
+            var bulbs = MarqueeMesh.Places(shape);
+            var gaps = bulbs.Select((p, i) => (bulbs[(i + 1) % bulbs.Count] - p).magnitude).ToList();
+            // With a middle at the origin, a clockwise path as seen from the front has only negative turns.
+            bool clockwise = bulbs.Select((p, i) => p.x * bulbs[(i + 1) % bulbs.Count].y - p.y * bulbs[(i + 1) % bulbs.Count].x).All(t => t < 0f);
+            // In every step one of three is lit, and in the next one it is the bulb that follows.
+            bool Lit(int bulb, int step) => (MarqueeMesh.Part(bulb % bulbs.Count) + step) % MarqueeMesh.Every == 0;
+            bool runs = Enumerable.Range(0, bulbs.Count).All(i => Enumerable.Range(0, 3).All(s => Lit(i, s) == Lit(i + 1, s + 1)) && Enumerable.Range(0, 3).Count(s => Lit(i, s)) == 1);
+            if (bulbs.Count % 3 != 0 || !clockwise || !runs || gaps.Max() - gaps.Min() > 0.012f || gaps.Min() < 0.091f)
+            {
+                problems++;
+                Console.WriteLine($"{style.Id} {shape.Label}: clockwise {clockwise}, runs {runs}");
+            }
+            Console.WriteLine($"{style.Id} {shape.Label}: {bulbs.Count} bulbs, {gaps.Min():0.000} to {gaps.Max():0.000} m apart");
+            MeshData lights = MarqueeMesh.Make(style, shape);
+            int first = v.Count;
+            v.AddRange(lights.Vertices);
+            mesh.Normals.AddRange(lights.Normals);
+            mesh.Uv.AddRange(lights.Uv);
+            mesh.Parts.Add(lights.Parts[0].Select(i => i + first).ToList());
+            most = Math.Max(most, mesh.Parts.Sum(p => p.Count / 3));
+        }
         using var file = new StreamWriter(Path.Combine(folder, style.Id + k + ".txt"));
-        file.WriteLine(string.Join(" ", style.Finishes.Concat(style.Desktop ? new[] { Finish.Card } : new Finish[0]).Select(f => f.Texture + ":" + f.Gloss + ":" + f.Metal)));
+        file.WriteLine(string.Join(" ", style.Finishes.Concat(style.Desktop ? new[] { Finish.Card } : new Finish[0]).Select(f => f.Texture + ":" + f.Gloss + ":" + f.Metal)) + (style.Round > 0f ? " bulbs:0.08:0" : ""));
         file.WriteLine($"{shape.Width} {shape.Height} {style.PictureHeight} {style.Border} {style.Behind}" + (style.Desktop ? $" {position.y} {position.z} {size.x} {size.y} {FrameStyle.DesktopScale} {FrameStyle.Lean}" : ""));
         file.WriteLine(v.Count);
         for (int i = 0; i < v.Count; i++)
@@ -71,6 +94,9 @@ foreach (FrameStyle style in FrameStyle.All)
     }
     Console.WriteLine($"{style.Id}: {style.Shapes.Count} sizes, at most {most} triangles");
 }
+
+foreach (var (name, pixels) in new[] { ("bulbs", BulbPainter.Surface()), ("bulbs_light", BulbPainter.Light("FFC86E")), ("bulbs_blue", BulbPainter.Light("3C8CFF")) })
+    File.WriteAllBytes(Path.Combine(folder, name + ".raw"), pixels.SelectMany(c => new[] { c.r, c.g, c.b, c.a }).ToArray());
 
 // Banners. The cloth is written in the color and shape that the game gets, from the raw pictures that render_banners.py made.
 foreach (BannerStyle style in BannerStyle.All)

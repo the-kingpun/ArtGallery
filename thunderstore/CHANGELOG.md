@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Theatre marquee: a sign in all ratios with lights that run around it. Ctrl and the Use key change the color of the lights.
+
 ## 0.5.2
 
 - The tattered banner has no golden clasps on its cloth anymore.

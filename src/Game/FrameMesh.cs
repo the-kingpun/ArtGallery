@@ -33,6 +33,8 @@ namespace ArtGallery
             return m;
         }
 
+        public static Mesh Bulbs(FrameStyle style, Shape shape) => Get(style.ModelId + "/bulbs/" + shape.Label, () => MarqueeMesh.Make(style, shape));
+
         public static Mesh Stand(FrameStyle style, Shape shape) => Get(style.ModelId + "/stand/" + shape.Label, () => MakeStand(style, shape));
 
         /// <summary>
@@ -134,6 +136,11 @@ namespace ArtGallery
                 m.Rect(w, h, style.Behind - FrameStyle.Depth, Vector3.back, false);
                 var half = new Vector2(w / 2f, h / 2f);
                 m.Ring(half, style.Behind - FrameStyle.Depth, half, style.Behind, 1f, 0f);
+                return m;
+            }
+            if (style.Round > 0f)
+            {
+                MarqueeMesh.Body(m, style, shape);
                 return m;
             }
             Moulding last = style.Mouldings[style.Mouldings.Length - 1];

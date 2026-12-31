@@ -29,10 +29,13 @@ namespace ArtGallery
         public static readonly Finish Navy = new Finish("navy", 0.45f, 0.15f);
         public static readonly Finish Black = new Finish("black", 0.4f, 0.15f);
 
+        /// <summary>For theatre signs: dark to bright red up to 0.3, orange around 0.5, and dark to bright silver from 0.7.</summary>
+        public static readonly Finish Marquee = new Finish("marquee", 0.08f, 0f);
+
         /// <summary>The stand of desktop frames.</summary>
         public static readonly Finish Card = new Finish("card", 0.04f, 0f);
 
-        public static readonly Finish[] All = { Pine, Honey, Weathered, Dark, Gold, Bronze, Navy, Black, Card };
+        public static readonly Finish[] All = { Pine, Honey, Weathered, Dark, Gold, Bronze, Navy, Black, Marquee, Card };
     }
 
     /// <summary>A strip of the frame that goes all around the picture.</summary>
@@ -73,6 +76,8 @@ namespace ArtGallery
         public Action<Carver, float, float> Carve;
         /// <summary>Lets the outer edge swing out. Gets half the length of a side and the place on it, from -1 to 1.</summary>
         public Func<float, float, float> Swing;
+        /// <summary>Radius of the outer corners. Only theatre signs, which also have light bulbs, are round.</summary>
+        public float Round;
         /// <summary>For an oval opening: the height of the board with the hole.</summary>
         public float OvalHeight;
         /// <summary>Height of the picture above the back.</summary>
@@ -111,7 +116,7 @@ namespace ArtGallery
             foreach (FrameStyle style in styles)
             {
                 style.ModelId = style.Id;
-                if (style.Mouldings == null) continue;
+                if (style.Mouldings == null || style.Round > 0f) continue;
                 var desktop = (FrameStyle)style.MemberwiseClone();
                 desktop.Id = style.Id + "_desk";
                 desktop.Desktop = true;
@@ -211,6 +216,22 @@ namespace ArtGallery
                         {
                             P(0.09f, 0.055f, 0.1f), P(0.092f, 0.051f, 0.05f), P(0.108f, 0.051f, 0.05f), P(0.11f, 0.06f, 0.5f), P(0.114f, 0.063f, 0.8f), P(0.118f, 0.061f, 0.35f),
                             P(0.122f, 0.066f, 0.55f), P(0.128f, 0.07f, 0.85f), P(0.133f, 0.067f, 0.3f), P(0.138f, 0.072f, 0.6f), P(0.145f, 0.074f, 0.9f), P(0.15f, 0.07f, 0.5f), P(0.15f, 0f, 0.1f)
+                        }
+                    }
+                }
+            },
+            new FrameStyle
+            {
+                Id = "marquee", Border = 0.2f, Round = 0.1f, Material = "FineWood", Amount = 6,
+                Mouldings = new[]
+                {
+                    new Moulding
+                    {
+                        Finish = Finish.Marquee, Painted = true, Points = new[]
+                        {
+                            P(0f, 0.04f, 0.75f), P(0f, 0.058f, 0.85f), P(0.003f, 0.061f, 0.97f), P(0.016f, 0.061f, 0.93f), P(0.018f, 0.059f, 0.8f), P(0.018f, 0.059f, 0.08f),
+                            P(0.02f, 0.071f, 0.15f), P(0.026f, 0.076f, 0.28f), P(0.036f, 0.076f, 0.24f), P(0.042f, 0.071f, 0.12f), P(0.044f, 0.056f, 0.04f), P(0.044f, 0.056f, 0.5f),
+                            P(0.166f, 0.056f, 0.5f), P(0.166f, 0.056f, 0.04f), P(0.168f, 0.072f, 0.14f), P(0.175f, 0.08f, 0.28f), P(0.187f, 0.08f, 0.24f), P(0.197f, 0.072f, 0.14f), P(0.2f, 0.06f, 0.1f), P(0.2f, 0f, 0.05f)
                         }
                     }
                 }

@@ -64,6 +64,7 @@ namespace ArtGallery
             AddModel(looks, PictureFrame.MatteName, Canvas);
             AddModel(looks, PictureFrame.BevelName, Canvas);
             if (style.Desktop) AddModel(looks, PictureFrame.StandName, Finishes[Finish.Card]);
+            if (style.Round > 0f) Marquee.Prepare(prefab, looks);
             prefab.AddComponent<BoxCollider>();
             // Not for frames: the snap points of walls are inside the wall, and would pull the frame in.
             foreach (var point in style.Mouldings == null ? SnapPoints : new (string Name, int X, int Y)[0])
@@ -88,7 +89,7 @@ namespace ArtGallery
             // Lets Infinity Hammer change the size, and saves it with the piece.
             prefab.GetComponent<ZNetView>().m_syncInitialScale = true;
 
-            prefab.AddComponent<PictureFrame>().StyleId = style.Id;
+            (style.Round > 0f ? prefab.AddComponent<Marquee>() : prefab.AddComponent<PictureFrame>()).StyleId = style.Id;
             SetSize(prefab, style, style.Shapes[0]);
             if (!GUIManager.IsHeadless()) SetModel(prefab, style, style.Shapes[0]);
 
@@ -260,6 +261,10 @@ namespace ArtGallery
                 { "artgallery_baroque_desc", "Black with golden ornaments, for an image of your choice." + ratio },
                 { "artgallery_oval", "Oval Rose Frame" },
                 { "artgallery_oval_desc", "Golden roses around an oval opening, for an image of your choice." + ratio },
+                { "artgallery_marquee", "Theatre Marquee" },
+                { "artgallery_marquee_desc", "A sign with lights that run around it, for an image of your choice." + ratio },
+                { "artgallery_light", "Light color" },
+                { "artgallery_light_topic", "Light color as a hex code, such as FFC86E. Empty for the first color." },
                 { "artgallery_pine_desk", "Pine Desktop Frame" },
                 { "artgallery_pine_desk_desc", "The plain wooden frame, small and on a stand." + ratio },
                 { "artgallery_slim_desk", "Slim Desktop Frame" },

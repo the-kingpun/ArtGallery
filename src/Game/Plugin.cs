@@ -14,7 +14,7 @@ namespace ArtGallery
     {
         public const string Guid = "kingpun.artgallery";
         public const string Name = "Art Gallery";
-        public const string Version = "0.5.2";
+        public const string Version = "0.6.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -28,10 +28,13 @@ namespace ArtGallery
             ImageStore.Register();
             Pieces.Register();
             Banners.Register();
+            InvokeRepeating(nameof(StepLights), Marquee.Interval, Marquee.Interval);
             _harmony = new Harmony(Guid);
             _harmony.PatchAll(typeof(BuildTags));
             _harmony.PatchAll(typeof(RatioChoice));
         }
+
+        private void StepLights() => Marquee.Step();
 
         private void OnDestroy() => _harmony?.UnpatchSelf();
     }

@@ -120,3 +120,22 @@ paint(1, [(0, (66, 34, 10)), (.25, (122, 72, 22)), (.5, (190, 132, 50)), (.8, (2
 paint(2, [(0, (44, 24, 14)), (.25, (84, 46, 24)), (.5, (140, 86, 36)), (.8, (190, 130, 52)), (1, (222, 168, 82))], .09).save(os.path.join(out, "bronze.png"))
 paint(3, [(0, (10, 11, 16)), (.3, (30, 34, 46)), (.42, (52, 46, 40)), (.65, (134, 100, 50)), (1, (214, 172, 100))], .08).save(os.path.join(out, "navy.png"))
 paint(4, [(0, (9, 9, 10)), (.2, (22, 21, 21)), (.38, (50, 40, 28)), (.65, (138, 104, 52)), (1, (222, 184, 112))], .10).save(os.path.join(out, "black.png"))
+
+
+def marquee(width=128, height=256):
+    """Red paint, orange paint and silver, side by side. The orange must match the band in BulbPainter.cs."""
+    u = np.linspace(0, 1, width)
+    stops = ((0, (52, 6, 8)), (.15, (112, 14, 14)), (.3, (168, 26, 20)), (.36, (232, 134, 18)), (.64, (232, 134, 18)), (.7, (120, 120, 124)), (.85, (184, 184, 188)), (1, (232, 232, 234)))
+    row = np.stack([np.interp(u, [s[0] for s in stops], [s[1][c] for s in stops]) for c in range(3)], -1)
+    return Image.fromarray(np.repeat(row[None], height, 0).round().astype("uint8"))
+
+
+def marquee_board(width=64, height=128):
+    """One row of a board for letters, with the rail that holds them at its lower edge."""
+    y = np.arange(height)[::-1] / height
+    shade = np.interp(y, [0, .02, .035, .07, .085, .1, .2, .75, 1], [128, 150, 196, 176, 120, 206, 238, 246, 232])
+    return Image.fromarray(np.clip(shade[:, None, None] * np.array([1, .995, .975]), 0, 255).repeat(width, 1).astype("uint8"))
+
+
+marquee().save(os.path.join(out, "marquee.png"))
+marquee_board().save(os.path.join(out, "marquee_board.png"))

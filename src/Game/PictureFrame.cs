@@ -27,7 +27,7 @@ namespace ArtGallery
         public int ShapeIndex = -1;
 
         private ZNetView _view;
-        private MeshRenderer _picture;
+        private protected MeshRenderer _picture;
         private protected Material _material;
         /// <summary>For images with see-through parts.</summary>
         private Material _clear;
@@ -48,11 +48,18 @@ namespace ArtGallery
         protected virtual bool HasColor => Fit == FitMode.Matte;
         /// <summary>How many ways there are to fit an image, from the first.</summary>
         protected virtual int Modes => Style.Mouldings == null ? ImageFit.PanelModes : ImageFit.Modes;
+        /// <summary>What an empty frame shows.</summary>
+        protected virtual Material Blank => Pieces.Canvas;
+        /// <summary>More lines for the text that players see when they look at it.</summary>
+        protected virtual string MoreHints => "";
+        /// <summary>Whether the Use key was pressed together with a key that only this kind of frame has.</summary>
+        protected virtual bool InteractMore() => false;
         protected virtual string ColorName => "$artgallery_color";
         protected virtual string ColorTopic => "$artgallery_color_topic";
         protected virtual string Name(FitMode fit) => "$artgallery_fit_" + fit.ToString().ToLowerInvariant();
 
         protected bool Placed => _view != null && _view.IsValid();
+        protected string ReadText(int key) => Placed ? _view.GetZDO().GetString(key) : "";
         private string Source => Placed ? _view.GetZDO().GetString(SourceKey) : "";
         private string Hash => Placed ? _view.GetZDO().GetString(HashKey) : "";
 
@@ -61,7 +68,7 @@ namespace ArtGallery
         private string OwnColor => Placed ? HexColor.Parse(_view.GetZDO().GetString(ColorKey)) ?? "" : "";
         protected string MatteColor => OwnColor.Length > 0 ? OwnColor : FirstColor;
         /// <summary>Everything besides the image that changes how it is drawn.</summary>
-        protected string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + Settings.SoftEdges.Value + "/" + transform.localScale.ToString("F3");
+        protected virtual string Look => Fit + "/" + MatteColor + "/" + Settings.MatteMargin.Value + "/" + Settings.SoftEdges.Value + "/" + transform.localScale.ToString("F3");
 
         private void Awake()
         {
@@ -133,7 +140,7 @@ namespace ArtGallery
             Texture2D texture = _image != null ? _image.Texture : null;
             if (texture == null)
             {
-                _picture.sharedMaterial = Pieces.Canvas;
+                _picture.sharedMaterial = Blank;
                 return;
             }
             // Infinity Hammer can stretch a frame in one direction.
@@ -225,6 +232,7 @@ namespace ArtGallery
                         "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $artgallery_fit: " + Name(Fit);
                 if (HasColor)
                     text += "\n[<color=yellow><b>Alt + $KEY_Use</b></color>] " + ColorName + ": #" + MatteColor;
+                text += MoreHints;
             }
             return Localization.instance.Localize(text);
         }
@@ -232,6 +240,7 @@ namespace ArtGallery
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold || !Placed || _preparing || !PrivateArea.CheckAccess(transform.position)) return false;
+            if (InteractMore()) return true;
             if (alt)
             {
                 FitMode next = (FitMode)Shape.Next((int)Fit, 1, Modes);
@@ -243,33 +252,46 @@ namespace ArtGallery
             }
             if (HasColor && (ZInput.GetKey(KeyCode.LeftAlt) || ZInput.GetKey(KeyCode.RightAlt)))
             {
-                TextInput.instance.RequestText(new ColorInput(this), ColorTopic, 7);
+                AskColor(ColorTopic, ColorKey, () => MatteColor, FirstColor);
                 return true;
             }
             TextInput.instance.RequestText(this, "$artgallery_topic", MaxPathLength);
             return true;
         }
 
-        /// <summary>The text window for the color. The frame itself is the one for the image.</summary>
+        /// <param name="first">The color for an empty text.</param>
+        protected void AskColor(string topic, int key, System.Func<string> now, string first) =>
+            TextInput.instance.RequestText(new ColorInput(this, key, now, first), topic, 7);
+
+        /// <summary>The text window for a color. The frame itself is the one for the image.</summary>
         private sealed class ColorInput : TextReceiver
         {
             private readonly PictureFrame _frame;
+            private readonly int _key;
+            private readonly System.Func<string> _now;
+            private readonly string _first;
 
-            public ColorInput(PictureFrame frame) => _frame = frame;
+            public ColorInput(PictureFrame frame, int key, System.Func<string> now, string first)
+            {
+                _frame = frame;
+                _key = key;
+                _now = now;
+                _first = first;
+            }
 
-            public string GetText() => _frame != null ? _frame.MatteColor : "";
+            public string GetText() => _frame != null ? _now() : "";
 
             public void SetText(string text)
             {
                 if (_frame == null || !_frame.Placed) return;
-                string color = string.IsNullOrWhiteSpace(text) ? _frame.FirstColor : HexColor.Parse(text);
+                string color = string.IsNullOrWhiteSpace(text) ? _first : HexColor.Parse(text);
                 if (color == null)
                 {
                     Tell("$artgallery_bad_color");
                     return;
                 }
                 _frame._view.ClaimOwnership();
-                _frame._view.GetZDO().Set(ColorKey, color);
+                _frame._view.GetZDO().Set(_key, color);
                 _frame.Refresh();
             }
         }

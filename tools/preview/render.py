@@ -2,6 +2,7 @@
 
 Usage: python3 render.py <folder> <pixels> <icon|view|back> <name>...   A name is a style and the number of a size, as in oval0.
 The images are written beside the models. "icon" looks straight at the front, or from the side at desktop frames.
+For theatre signs, MARQUEE=<step>,<light|blue>,<board|art>,<day|night> in the environment sets the lights and the picture.
 """
 import math
 import os
@@ -12,6 +13,14 @@ from mathutils import Vector
 
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', '')
 D = sys.argv[1]
+STEP, LIGHT, SHOWS, TIME = os.environ.get('MARQUEE', '0,light,board,day').split(',')
+
+def raw(name):
+    """A picture from Program.cs as a Blender image."""
+    im = bpy.data.images.new(name, 192, 128)
+    im.pixels = [b / 255 for b in open(os.path.join(D, name + '.raw'), 'rb').read()]
+    im.pack()
+    return im
 
 def run(name,out,res,icon,back,view=(0.25,0.15)):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -39,7 +48,16 @@ def run(name,out,res,icon,back,view=(0.25,0.15)):
         nt=m.node_tree
         bs=nt.nodes['Principled BSDF']
         t=nt.nodes.new('ShaderNodeTexImage')
-        t.image=bpy.data.images.load(A+f[0]+'.png')
+        t.image=raw('bulbs') if f[0]=='bulbs' else bpy.data.images.load(A+f[0]+'.png')
+        if f[0]=='bulbs':
+            e=nt.nodes.new('ShaderNodeTexImage')
+            e.image=raw('bulbs_'+LIGHT)
+            move=nt.nodes.new('ShaderNodeMapping')
+            move.inputs['Location'].default_value=(int(STEP)/3,0,0)
+            nt.links.new(nt.nodes.new('ShaderNodeTexCoord').outputs['UV'],move.inputs['Vector'])
+            for x in (t,e): nt.links.new(move.outputs[0],x.inputs['Vector'])
+            nt.links.new(e.outputs[0],bs.inputs['Emission Color'])
+            bs.inputs['Emission Strength'].default_value=2.2
         nt.links.new(t.outputs[0],bs.inputs['Base Color'])
         bs.inputs['Roughness'].default_value=1-float(f[1])
         bs.inputs['Metallic'].default_value=float(f[2])
@@ -48,7 +66,10 @@ def run(name,out,res,icon,back,view=(0.25,0.15)):
     y=bh-ph
     pm.from_pydata([(-W/2,y,-H/2),(W/2,y,-H/2),(W/2,y,H/2),(-W/2,y,H/2)],[],[(0,1,2,3)])
     u=pm.uv_layers.new()
-    for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): u.data[i].uv=c
+    sign=any(f[0]=='bulbs' for f in fin)
+    board=sign and SHOWS=='board'
+    rows=round(H/.2) if board else 1
+    for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): u.data[i].uv=(c[0],c[1]*rows)
     po=bpy.data.objects.new('p',pm)
     sc.collection.objects.link(po)
     m=bpy.data.materials.new('pic')
@@ -57,7 +78,7 @@ def run(name,out,res,icon,back,view=(0.25,0.15)):
     bs=nt.nodes['Principled BSDF']
     bs.inputs['Roughness'].default_value=.9
     t=nt.nodes.new('ShaderNodeTexImage')
-    t.image=bpy.data.images.load(os.path.join(D, 'art.png'))
+    t.image=bpy.data.images.load(A+'marquee_board.png' if board else os.path.join(D, 'art.png'))
     nt.links.new(t.outputs[0],bs.inputs['Base Color'])
     pm.materials.append(m)
     cam=bpy.data.cameras.new('c')
@@ -87,11 +108,20 @@ def run(name,out,res,icon,back,view=(0.25,0.15)):
         so=bpy.data.objects.new('s',s)
         sc.collection.objects.link(so)
         so.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler()
+    if sign and TIME=='night':
+        for o in sc.collection.objects:
+            if o.type=='LIGHT': o.data.energy*=.02
+        p=bpy.data.lights.new('p','POINT')
+        p.energy=28
+        p.color=(1,.58,.16) if LIGHT=='light' else (.045,.26,1)
+        o=bpy.data.objects.new('p',p)
+        o.location=(0,-.5-.25*max(W,H),0)
+        sc.collection.objects.link(o)
     w=bpy.data.worlds.new('w')
     sc.world=w
     w.use_nodes=True
     w.node_tree.nodes['Background'].inputs[0].default_value=(.8,.85,.95,1)
-    w.node_tree.nodes['Background'].inputs[1].default_value=.55
+    w.node_tree.nodes['Background'].inputs[1].default_value=.03 if sign and TIME=='night' else .55
     sc.render.engine='CYCLES'
     sc.cycles.samples=12
     sc.cycles.use_denoising=False
