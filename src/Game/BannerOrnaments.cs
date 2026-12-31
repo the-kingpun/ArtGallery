@@ -83,23 +83,5 @@ namespace ArtGallery
                     new[] { 0.02f * size, 0.02f * size, 0.0175f * size, 0.0135f * size, 0.008f * size, 0.0005f }, 10, 0.95f);
             }
         }
-
-        /// <summary>Two rings of four arcs with a square stud, near the upper corners.</summary>
-        public static void Clasps(Carver carver, float width)
-        {
-            carver.Sides = true;
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Carver c = carver.At(side * width * 0.31f, -0.29f);
-                var path = new Vector2[49];
-                for (int i = 0; i < path.Length; i++)
-                {
-                    float a = i * 2f * Mathf.PI / (path.Length - 1f), r = 0.062f + 0.02f * Mathf.Cos(4f * a) + 0.008f * Mathf.Cos(8f * a);
-                    path[i] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
-                }
-                c.Stem(path, 0.016f, 0.016f, 0f, 0.012f);
-                c.Dome(0f, 0f, 0.026f, 0.026f, 0f, 0f, 0.02f, 4, 1);
-            }
-        }
     }
 }

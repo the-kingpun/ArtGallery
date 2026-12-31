@@ -68,13 +68,11 @@ namespace ArtGallery
             float arc = style.Rod > 0f ? Mathf.PI * style.Front : 0f;
             var along = new List<float>();
             if (arc > 0f) for (int i = 0; i < 6; i++) along.Add(arc * i / 6f);
-            // Metal on the cloth holds it still and needs it to follow closely.
-            for (float held = 0f; held < style.Held; held += 0.1f) along.Add(arc + held);
             // As far apart as in the game's banners. The shader's waves are short, and with more rows the cloth would shiver
             // in small zigzags where the game's banners swing.
-            float rest = style.Length - arc - style.Held;
+            float rest = style.Length - arc;
             int rows = Mathf.RoundToInt(rest / 0.45f);
-            for (int i = 0; i <= rows; i++) along.Add(arc + style.Held + rest * i / rows);
+            for (int i = 0; i <= rows; i++) along.Add(arc + rest * i / rows);
 
             var points = new Vector3[along.Count, columns];
             var normals = new Vector3[along.Count, columns];
@@ -97,15 +95,8 @@ namespace ArtGallery
             return m;
         }
 
-        public static MeshData Clasps(BannerStyle style)
-        {
-            var m = new MeshData();
-            style.Clasps?.Invoke(new Carver(m, -style.Front - 0.004f), style.Width);
-            return m;
-        }
-
         /// <summary>How freely the cloth moves: 0 on the rod, and 1 a little below it. The shader reads it from the second texture coordinates.</summary>
-        public static float Hang(BannerStyle style, float y) => Mathf.SmoothStep(0f, 1f, (-y - style.Held) / 0.45f);
+        public static float Hang(BannerStyle style, float y) => Mathf.SmoothStep(0f, 1f, -y / 0.45f);
 
         // Round shapes
 

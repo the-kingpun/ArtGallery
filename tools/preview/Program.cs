@@ -78,8 +78,8 @@ foreach (BannerStyle style in BannerStyle.All)
     foreach (bool pole in new[] { false, true })
     {
         Vector3 rod = BannerMesh.RodAt(style, pole);
-        MeshData body = BannerMesh.Body(style, pole), cloth = BannerMesh.Cloth(style), clasps = BannerMesh.Clasps(style);
-        bool broken = new[] { body, cloth, clasps }.Any(m => m.Vertices.Concat(m.Normals).Any(p => float.IsNaN(p.x + p.y + p.z)));
+        MeshData body = BannerMesh.Body(style, pole), cloth = BannerMesh.Cloth(style);
+        bool broken = new[] { body, cloth }.Any(m => m.Vertices.Concat(m.Normals).Any(p => float.IsNaN(p.x + p.y + p.z)));
         float top = cloth.Vertices.Max(p => p.y), bottom = cloth.Vertices.Min(p => p.y), back = body.Vertices.Count > 0 ? body.Vertices.Max(p => p.z) : 0f, low = rod.y + bottom;
         bool wrong = Math.Abs(top - style.Top) > 0.001f || Math.Abs(bottom - style.Bottom) > 0.001f;
         bool inWall = !pole && back > BannerMesh.Wall + 0.001f, inGround = pole && low < 0.25f;
@@ -92,7 +92,7 @@ foreach (BannerStyle style in BannerStyle.All)
         }
         using var file = new StreamWriter(Path.Combine(folder, "banner_" + style.Id + (pole ? "_pole" : "_wall") + ".txt"));
         file.WriteLine($"{style.Width} {style.Length} {rod.x} {rod.y} {rod.z} {(style.Rod > 0f ? 0 : 1)}");
-        foreach (MeshData mesh in new[] { body, cloth, clasps })
+        foreach (MeshData mesh in new[] { body, cloth })
         {
             file.WriteLine(mesh.Vertices.Count + " " + mesh.Parts.Sum(p => p.Count / 3));
             for (int i = 0; i < mesh.Vertices.Count; i++)

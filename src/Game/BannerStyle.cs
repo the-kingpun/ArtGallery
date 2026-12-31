@@ -25,10 +25,6 @@ namespace ArtGallery
         /// <summary>Adds an ornament that stands on the given point.</summary>
         public Action<BannerMesh, Vector3> Crest;
         public float CrestHeight;
-        /// <summary>Metal on the cloth, which moves with it.</summary>
-        public Action<Carver, float> Clasps;
-        /// <summary>How far below the rod the clasps keep the cloth from moving.</summary>
-        public float Held;
 
         public string Prefab => "ArtGallery_banner_" + Id;
         /// <summary>How far the rod reaches from its middle, without its tips.</summary>
@@ -51,7 +47,7 @@ namespace ArtGallery
             new BannerStyle
             {
                 Id = "tattered", Width = 1f, Length = 3f, Color = "8E1C12", Rod = 0.024f, RodFinish = Finish.Gold, Safe = new Rect(0.12f, 0.09f, 0.76f, 0.49f),
-                Tip = BannerOrnaments.Spear, Crest = BannerOrnaments.Wings, CrestHeight = 0.24f, Clasps = BannerOrnaments.Clasps, Held = 0.4f
+                Tip = BannerOrnaments.Spear, Crest = BannerOrnaments.Wings, CrestHeight = 0.24f
             },
             new BannerStyle
             {

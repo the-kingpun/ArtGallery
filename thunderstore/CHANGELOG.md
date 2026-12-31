@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- The tattered banner has no golden clasps on its cloth anymore.
+
 ## 0.5.1
 
 - Banners without an image are one solid color, without painted ornaments.

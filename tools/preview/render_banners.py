@@ -77,7 +77,7 @@ def run(name, res, icon):
     gold = material('gold', bpy.data.images.load(A + 'gold.png'), .5, .35)
     dark = material('dark', bpy.data.images.load(A + 'dark.png'), .3, 0)
     low, high = [1e9] * 3, [-1e9] * 3
-    for part, mats in (('body', [gold, dark]), ('cloth', [material('cloth', cloth, 0, 0, True)]), ('clasps', [gold])):
+    for part, mats in (('body', [gold, dark]), ('cloth', [material('cloth', cloth, 0, 0, True)])):
         n, t = map(int, next(lines).split())
         V = [list(map(float, next(lines).split())) for _ in range(n)]
         T = [list(map(int, next(lines).split())) for _ in range(t)]

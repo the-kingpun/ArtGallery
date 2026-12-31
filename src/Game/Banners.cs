@@ -13,10 +13,10 @@ namespace ArtGallery
     /// </summary>
     internal static class Banners
     {
-        public const string BodyName = "Body", ClothName = "Cloth", ClaspName = "Clasps";
+        public const string BodyName = "Body", ClothName = "Cloth";
         private const string Vanilla = "piece_banner01", VanillaBeam = "woodbeam", VanillaCloth = "default", TouchName = "Touch";
 
-        private static Material _vanilla, _clasps;
+        private static Material _vanilla;
         private static readonly Dictionary<string, Material> Cloths = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
 
@@ -50,7 +50,6 @@ namespace ArtGallery
             looks.SetParent(prefab.transform, false);
             Pieces.AddModel(looks, BodyName, BannerMesh.Finishes.Select(Pieces.Of).ToArray());
             Pieces.AddModel(looks, ClothName, Cloth(style));
-            if (style.Clasps != null) Pieces.AddModel(looks, ClaspName, Clasps());
             prefab.AddComponent<BoxCollider>();
             // For aiming at the cloth. Players walk through it, as through the game's own banners.
             var touch = new GameObject(TouchName) { layer = LayerMask.NameToLayer("piece_nonsolid") };
@@ -100,18 +99,6 @@ namespace ArtGallery
             material.mainTexture = blank.Texture;
         }
 
-        /// <summary>Metal that uses the material of the cloth, so that it moves along.</summary>
-        private static Material Clasps()
-        {
-            if (_clasps) return _clasps;
-            _clasps = new Material(_vanilla) { name = "ArtGallery_clasps", color = Color.white, mainTexture = Pieces.Of(Finish.Gold).mainTexture };
-            _clasps.SetTexture("_BumpMap", null);
-            _clasps.SetFloat("_UV2Height", 1f);
-            _clasps.SetFloat("_Metallic", 0.3f);
-            _clasps.SetFloat("_Glossiness", 0.15f);
-            return _clasps;
-        }
-
         /// <param name="touch">Whether the cloth can be aimed at. Not in the preview, where it could stop the rod from reaching the wall.</param>
         public static void SetUp(GameObject piece, BannerStyle style, bool pole, bool touch)
         {
@@ -148,7 +135,6 @@ namespace ArtGallery
             if (GUIManager.IsHeadless()) return;
             Set(piece, style, BodyName, Vector3.zero, style.Id + (pole ? "/pole" : "/wall"), () => BannerMesh.Body(style, pole), false);
             Set(piece, style, ClothName, rod, style.Id + "/cloth", () => BannerMesh.Cloth(style), true);
-            if (style.Clasps != null) Set(piece, style, ClaspName, rod, style.Id + "/clasps", () => BannerMesh.Clasps(style), true);
         }
 
         private static void Set(GameObject piece, BannerStyle style, string part, Vector3 at, string key, System.Func<MeshData> make, bool moves)
